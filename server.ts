@@ -1,0 +1,446 @@
+import 'dotenv/config';
+import express, { type Request, type Response } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { createAlertManagerFromEnv } from './server/alerts.ts';
+import {
+  AiQuotaLimiter,
+  extractBearerToken,
+  parseAdminEmails,
+  verifyFirebaseIdToken,
+  verifyInternalPortalAccess,
+  type VerifiedFirebaseUser,
+} from './server/auth.ts';
+import {
+  createSecurityControllerFromEnv,
+  normalizeClientIp,
+} from './server/firewall.ts';
+import compression from 'compression';
+import { PublicLeadVault, type LeadSubmissionInput } from './server/leadsBackup.ts';
+import { isKnownAppPath } from './src/services/routing.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR =
+  path.basename(__dirname) === 'dist-server' ? path.resolve(__dirname, '..') : __dirname;
+
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+
+function createGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+async function startServer() {
+  const app = express();
+  app.disable('x-powered-by');
+
+  const alertManager = createAlertManagerFromEnv(process.env);
+  const security = createSecurityControllerFromEnv(process.env, alertManager);
+  const adminEmails = parseAdminEmails(process.env.ADMIN_EMAILS);
+  const aiQuota = new AiQuotaLimiter({
+    perMinute: security.aiPerMinute,
+    perDay: security.aiPerDay,
+  });
+  const leadVault = new PublicLeadVault({
+    logDir: process.env.SECURITY_LOG_DIR,
+  });
+
+  if (security.trustProxyValue !== false) {
+    app.set('trust proxy', security.trustProxyValue);
+  }
+
+  // Layer 5: Security headers & CSP
+  app.use(security.headersMiddleware());
+
+  // HTTP response compression (standard Express compression middleware)
+  app.use(compression({ threshold: 1024 }));
+
+  // Body parsing (accepts both JSON API payloads and browser CSP reports)
+  app.use(
+    express.json({
+      limit: '1mb',
+      type: ['application/json', 'application/csp-report', 'application/reports+json'],
+    }),
+  );
+
+  // Layers 2, 3, 4: Server firewall, rate limiting & auto IP blocking
+  app.use(security.firewallMiddleware());
+
+  async function requireVerifiedAdmin(
+    req: Request,
+    res: Response,
+  ): Promise<VerifiedFirebaseUser | null> {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
+      security.recordAuthEvent(ip, 401, req.path, 'Thiếu mã xác thực quản trị viên');
+      res.status(401).json({
+        error: 'Cần đăng nhập bằng tài khoản Google Quản trị viên để thực hiện thao tác này.',
+      });
+      return null;
+    }
+
+    const verified = await verifyFirebaseIdToken(token, {
+      adminEmails,
+      requireAdmin: true,
+    });
+
+    if (!verified.ok || !verified.user) {
+      const code = verified.status === 403 ? 403 : 401;
+      security.recordAuthEvent(
+        ip,
+        code,
+        req.path,
+        verified.error || 'Xác thực quản trị thất bại',
+      );
+      res.status(code).json({
+        error: verified.error || 'Không có quyền truy cập khu quản trị.',
+      });
+      return null;
+    }
+
+    return verified.user;
+  }
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  // Zero-loss public lead backup & instant Telegram/Webhook alert
+  app.post('/api/leads/public', async (req, res) => {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    const result = leadVault.submit(ip, (req.body ?? {}) as LeadSubmissionInput);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    if (result.lead && !result.silentDrop) {
+      void alertManager.sendLeadNotification({
+        fullName: result.lead.fullName,
+        phone: result.lead.phone,
+        interest: result.lead.interest,
+        source: result.lead.source,
+      });
+    }
+    return res.json({ ok: true, lead: result.lead ?? null });
+  });
+
+  // Admin-only endpoint to retrieve backed-up public leads
+  app.get('/api/leads/backup', async (req, res) => {
+    const adminUser = await requireVerifiedAdmin(req, res);
+    if (!adminUser) return;
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ ok: true, leads: leadVault.listRecent(100) });
+  });
+
+  // Layer 5: Browser CSP violation report collector
+  app.post('/api/security/csp-report', (req, res) => {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const report = (body['csp-report'] ?? body) as Record<string, unknown>;
+    const directive = String(
+      report['violated-directive'] ?? report['effective-directive'] ?? 'unknown',
+    );
+    const blockedUri = String(report['blocked-uri'] ?? report['blockedURL'] ?? 'inline');
+    security.recordCspReport(ip, directive, blockedUri);
+    res.status(204).end();
+  });
+
+  // Admin Security & Alerts endpoints (always verified server-side)
+  app.get('/api/security/overview', async (req, res) => {
+    const adminUser = await requireVerifiedAdmin(req, res);
+    if (!adminUser) return;
+    res.json(security.getOverview());
+  });
+
+  app.post('/api/security/unblock', async (req, res) => {
+    const adminUser = await requireVerifiedAdmin(req, res);
+    if (!adminUser) return;
+    const rawIp = typeof req.body?.ip === 'string' ? req.body.ip.trim() : '';
+    if (!rawIp || rawIp.length > 64) {
+      return res.status(400).json({ error: 'Địa chỉ IP cần bỏ chặn không hợp lệ.' });
+    }
+    const removed = security.unblockIp(rawIp, adminUser.email);
+    return res.json({
+      ok: true,
+      removed,
+      overview: security.getOverview(),
+    });
+  });
+
+  app.post('/api/security/test-alert', async (req, res) => {
+    const adminUser = await requireVerifiedAdmin(req, res);
+    if (!adminUser) return;
+    const result = await alertManager.sendTestAlert('Quản trị viên');
+    security.appendLog({
+      ip: normalizeClientIp(req.ip || req.socket?.remoteAddress),
+      category: 'admin_action',
+      severity: 'info',
+      method: 'POST',
+      path: '/api/security/test-alert',
+      rule: `Quản trị viên gửi thử cảnh báo (Telegram: ${result.channels.telegram}, Webhook: ${result.channels.webhook})`,
+      action: 'logged',
+    });
+    return res.json({ ok: true, result, overview: security.getOverview() });
+  });
+
+  // Layer 13: Server-only internal projects data (Admin & active Partner only)
+  app.get('/api/internal/projects', async (req, res) => {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    const token = extractBearerToken(req.headers.authorization);
+
+    if (IS_PROD || token) {
+      if (!token) {
+        security.recordAuthEvent(ip, 401, req.path, 'Thiếu mã xác thực truy cập dữ liệu nội bộ');
+        return res.status(401).json({
+          error: 'Vui lòng đăng nhập bằng tài khoản Quản trị viên hoặc Đối tác để xem dữ liệu nội bộ.',
+        });
+      }
+      const access = await verifyInternalPortalAccess(token, { adminEmails });
+      if (!access.ok) {
+        const code = access.status === 403 ? 403 : 401;
+        security.recordAuthEvent(
+          ip,
+          code,
+          req.path,
+          access.error || 'Từ chối truy cập dữ liệu nội bộ',
+        );
+        return res.status(code).json({
+          error: access.error || 'Bạn không có quyền xem dữ liệu dự án nội bộ.',
+        });
+      }
+    } else {
+      // Development preview only: require explicit demo role header ('admin' | 'partner')
+      const demoRole = String(req.headers['x-demo-role'] ?? '').trim().toLowerCase();
+      if (demoRole !== 'admin' && demoRole !== 'partner') {
+        const code = demoRole === 'customer' ? 403 : 401;
+        security.recordAuthEvent(
+          ip,
+          code,
+          req.path,
+          `Truy cập dữ liệu nội bộ không hợp lệ (vai trò: ${demoRole || 'chưa đăng nhập'})`,
+        );
+        return res.status(code).json({
+          error: 'Chỉ Quản trị viên hoặc Đối tác mới được xem dữ liệu dự án nội bộ.',
+        });
+      }
+    }
+
+    const configuredPath = (process.env.INTERNAL_PROJECTS_PATH || '').trim();
+    if (!configuredPath) {
+      return res.status(503).json({
+        error:
+          'Chưa cấu hình biến môi trường INTERNAL_PROJECTS_PATH trỏ tới tệp dữ liệu dự án nội bộ ngoài repository.',
+      });
+    }
+
+    const internalPath = path.resolve(configuredPath);
+    try {
+      const raw = fs.readFileSync(internalPath, 'utf-8');
+      const payload = JSON.parse(raw) as Record<string, unknown>;
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json(payload);
+    } catch {
+      return res.status(503).json({
+        error: 'Không thể đọc tệp dữ liệu dự án nội bộ tại INTERNAL_PROJECTS_PATH.',
+      });
+    }
+  });
+
+  // Layer 6: Protected AI Sales Assistant with per-account quota
+  app.post('/api/ai/sales-assistant', async (req, res) => {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    try {
+      let accountKey = `dev-preview:${ip}`;
+      const token = extractBearerToken(req.headers.authorization);
+
+      if (IS_PROD) {
+        const adminUser = await requireVerifiedAdmin(req, res);
+        if (!adminUser) return;
+        accountKey = adminUser.uid;
+      } else if (token) {
+        const verified = await verifyFirebaseIdToken(token, {
+          adminEmails,
+          requireAdmin: true,
+        });
+        if (!verified.ok || !verified.user) {
+          const code = verified.status === 403 ? 403 : 401;
+          security.recordAuthEvent(ip, code, req.path, verified.error || 'Xác thực AI thất bại');
+          return res.status(code).json({
+            error: verified.error || 'Tài khoản không có quyền sử dụng Trợ lý AI.',
+          });
+        }
+        accountKey = verified.user.uid;
+      }
+
+      const quota = aiQuota.checkAndConsume(accountKey);
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: quota.reason || 'Bạn đã vượt hạn mức sử dụng Trợ lý AI.',
+        });
+      }
+
+      const { mode, prompt, contextSummary } = req.body as {
+        mode?: string;
+        prompt?: string;
+        contextSummary?: string;
+      };
+
+      const cleanPrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 1200) : '';
+      const cleanContext =
+        typeof contextSummary === 'string' ? contextSummary.trim().slice(0, 4000) : '';
+
+      if (!cleanPrompt) {
+        return res.status(400).json({ error: 'Vui lòng nhập câu hỏi hoặc tình huống tư vấn.' });
+      }
+
+      const ai = createGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error:
+            'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Hãy kiểm tra mục Settings > Secrets để kích hoạt Trợ lý AI.',
+        });
+      }
+
+      const systemInstruction =
+        mode === 'roleplay'
+          ? 'Bạn là chuyên gia huấn luyện bán hàng bất động sản cao cấp cho dự án Vinhomes Mỹ Lâm (đô thị nghỉ dưỡng khoáng nóng 540,25 ha tại Tuyên Quang). Hãy đưa ra kịch bản xử lý từ chối ngắn gọn, thực chiến, gồm: (1) Đồng cảm, (2) Dẫn chứng dự án cụ thể, (3) Câu hỏi chốt lịch hẹn. Trả lời bằng tiếng Việt rõ ràng, súc tích dưới 180 từ.'
+          : 'Bạn là trợ lý phân tích dữ liệu kinh doanh bất động sản nội bộ của Vinhomes Mỹ Lâm. Dựa trên tóm tắt CRM được cung cấp, hãy trả lời ngắn gọn, chính xác bằng tiếng Việt, nêu rõ số liệu và gợi ý 2-3 hành động ưu tiên cho nhân viên kinh doanh. Không bịa số liệu ngoài ngữ cảnh. Giới hạn dưới 180 từ.';
+
+      const fullContents = cleanContext
+        ? `Dữ liệu CRM hiện tại:\n${cleanContext}\n\nYêu cầu của nhân viên:\n${cleanPrompt}`
+        : cleanPrompt;
+
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: fullContents,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+
+      const answer = (response.text ?? '').trim();
+      if (!answer) {
+        security.recordServerError(ip, req.path);
+        return res.status(502).json({
+          error: 'Trợ lý AI chưa trả về nội dung. Vui lòng thử lại.',
+        });
+      }
+
+      return res.json({
+        answer,
+        quota: {
+          remainingMinute: quota.remainingMinute,
+          remainingDay: quota.remainingDay,
+        },
+      });
+    } catch (err: unknown) {
+      security.recordServerError(ip, req.path);
+      const message = err instanceof Error ? err.message : 'Lỗi kết nối Trợ lý AI.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Sitemap served from a single canonical origin (SITE_ORIGIN env var, never from untrusted Host headers)
+  const SITE_ORIGIN = (process.env.SITE_ORIGIN || 'https://vinhomesmylam.vn')
+    .trim()
+    .replace(/\/+$/, '');
+  app.get('/sitemap.xml', (_req: Request, res: Response) => {
+    const lastmod = '2026-12-14';
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${SITE_ORIGIN}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${SITE_ORIGIN}/du-an</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
+`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(xml);
+  });
+
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(ROOT_DIR, 'dist');
+    // Hashed Vite chunks (JS/CSS): safe to cache immutably for 1 year
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      }),
+    );
+    // Static project images: cache for 30 days
+    app.use(
+      '/src/assets',
+      express.static(path.join(distDir, 'src/assets'), {
+        maxAge: '30d',
+      }),
+    );
+    app.use(
+      express.static(distDir, {
+        maxAge: '1d',
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
+    app.get('*', (req, res) => {
+      // Địa chỉ sai (không phải "/" hay màn hình có thật như /du-an, /dang-nhap...):
+      // trả trang "Không tìm thấy" (dist/404.html) với mã 404 thật, thay vì trả trang chủ.
+      if (!isKnownAppPath(req.path)) {
+        res.status(404);
+        res.setHeader('Cache-Control', 'no-store');
+        res.sendFile(path.join(distDir, '404.html'), (err) => {
+          if (err && !res.headersSent) {
+            res.type('text/plain; charset=utf-8').send('404 - Không tìm thấy trang');
+          }
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Vinhomes My Lam server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

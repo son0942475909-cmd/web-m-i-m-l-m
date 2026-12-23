@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /quan-tri
+Disallow: /khach-hang
+Disallow: /doi-tac
+Disallow: /dang-nhap
+Disallow: /api/
+
+Sitemap: https://vinhomesmylam.vn/sitemap.xml

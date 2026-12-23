@@ -1,0 +1,541 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'son0942475909@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isPartner() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    // --- Validation Blueprints (Synced verbatim with firebase-blueprint.json) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'phone', 'role',
+          'requestedRole', 'agencyName', 'partnerCode', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone', 'role',
+          'requestedRole', 'agencyName', 'partnerCode', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.phone is string && data.phone.size() <= 20
+        && data.role is string && data.role in ['admin', 'customer', 'partner']
+        && data.requestedRole is string && data.requestedRole in ['none', 'partner']
+        && data.agencyName is string && data.agencyName.size() <= 120
+        && data.partnerCode is string && data.partnerCode.size() <= 40
+        && data.status is string && data.status in ['active', 'pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerFavorite(data) {
+      return data.keys().hasAll(['userId', 'unitCode', 'subdivision', 'unitType', 'note', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'unitCode', 'subdivision', 'unitType', 'note', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.unitCode is string && data.unitCode.size() >= 2 && data.unitCode.size() <= 24 && data.unitCode.matches('^[A-Z0-9\\-]+$')
+        && data.subdivision is string && data.subdivision in ['A', 'B', 'C', 'D']
+        && data.unitType is string && data.unitType in ['Biệt thự song lập', 'Biệt thự đơn lập', 'Dinh thự VIP', 'Liền kề']
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPartnerReferral(data) {
+      return data.keys().hasAll([
+          'partnerUid', 'partnerName', 'agencyName', 'customerName', 'customerPhone',
+          'unitCode', 'interest', 'status', 'commissionRate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'partnerUid', 'partnerName', 'agencyName', 'customerName', 'customerPhone',
+          'unitCode', 'interest', 'status', 'commissionRate', 'createdAt', 'updatedAt'
+        ])
+        && data.partnerUid is string && isValidId(data.partnerUid)
+        && data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100
+        && data.agencyName is string && data.agencyName.size() >= 2 && data.agencyName.size() <= 120
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 9 && data.customerPhone.size() <= 20
+        && data.customerPhone.matches('^[0-9+\\s().-]{9,20}$')
+        && data.unitCode is string && data.unitCode.size() <= 24
+        && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 160
+        && data.status is string && data.status in ['Mới gửi', 'Đã xác nhận', 'Đang chăm sóc', 'Đã đặt cọc', 'Đã chốt']
+        && data.commissionRate is string && data.commissionRate.size() >= 1 && data.commissionRate.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+          'fullName', 'phone', 'source', 'interest', 'status',
+          'assignee', 'nextFollowUp', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'phone', 'source', 'interest', 'status',
+          'assignee', 'nextFollowUp', 'createdAt', 'updatedAt'
+        ])
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 20
+        && data.phone.matches('^[0-9+\\s().-]{9,20}$')
+        && data.source is string && data.source in ['Web dự án', 'Facebook', 'Zalo', 'Hotline', 'Giới thiệu', 'Sự kiện', 'Đối tác']
+        && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 160
+        && data.status is string && data.status in ['Khách mới', 'Đang chăm sóc', 'Hẹn xem dự án', 'Đã chốt']
+        && data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 80
+        && data.nextFollowUp is string && data.nextFollowUp.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeadNote(data, leadId) {
+      return data.keys().hasAll(['leadId', 'timeLabel', 'content', 'authorName', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['leadId', 'timeLabel', 'content', 'authorName', 'authorUid', 'createdAt'])
+        && data.leadId is string && data.leadId == leadId && isValidId(data.leadId)
+        && data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 40
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 500
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.authorUid is string && data.authorUid == request.auth.uid && isValidId(data.authorUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUnit(data) {
+      return data.keys().hasAll(['code', 'type', 'lotSpec', 'subdivision', 'price', 'status', 'viewType', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'type', 'lotSpec', 'subdivision', 'price', 'status', 'viewType', 'updatedAt'])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$')
+        && data.type is string && data.type in ['Biệt thự song lập', 'Biệt thự đơn lập', 'Dinh thự VIP', 'Liền kề']
+        && data.lotSpec is string && data.lotSpec.size() >= 2 && data.lotSpec.size() <= 80
+        && data.subdivision is string && data.subdivision in ['A', 'B', 'C', 'D']
+        && data.price is string && data.price.size() >= 1 && data.price.size() <= 40
+        && data.status is string && data.status in ['Còn hàng', 'Đang giữ chỗ', 'Đã đặt cọc', 'Đã bán']
+        && data.viewType is string && data.viewType.size() >= 1 && data.viewType.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['time', 'customerName', 'detail', 'status', 'subdivision', 'createdAt'])
+        && data.keys().hasOnly(['time', 'customerName', 'detail', 'status', 'subdivision', 'createdAt'])
+        && data.time is string && data.time.size() >= 4 && data.time.size() <= 20
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 160
+        && data.status is string && data.status in ['Hẹn xem dự án', 'Gọi tư vấn', 'Ký đặt cọc', 'Hoàn thành']
+        && data.subdivision is string && data.subdivision in ['A', 'B', 'C', 'D', 'Tất cả']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDeal(data) {
+      return data.keys().hasAll(['unitCode', 'customerName', 'stage', 'valueLabel', 'staffName', 'updatedAt'])
+        && data.keys().hasOnly(['unitCode', 'customerName', 'stage', 'valueLabel', 'staffName', 'updatedAt'])
+        && data.unitCode is string && data.unitCode.size() >= 2 && data.unitCode.size() <= 24 && data.unitCode.matches('^[A-Z0-9\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.stage is string && data.stage in ['Booking', 'Đặt cọc', 'HĐMB']
+        && data.valueLabel is string && data.valueLabel.size() >= 1 && data.valueLabel.size() <= 60
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'domain', 'seoTitle', 'hotline', 'defaultAssignee',
+          'accentTheme', 'sectionOrder', 'hiddenSections', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'domain', 'seoTitle', 'hotline', 'defaultAssignee',
+          'accentTheme', 'sectionOrder', 'hiddenSections', 'updatedAt'
+        ])
+        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+        && data.seoTitle is string && data.seoTitle.size() >= 3 && data.seoTitle.size() <= 140
+        && data.hotline is string && data.hotline.size() >= 3 && data.hotline.size() <= 40
+        && data.defaultAssignee is string && data.defaultAssignee.size() >= 2 && data.defaultAssignee.size() <= 80
+        && data.accentTheme is string && data.accentTheme in ['jade', 'forest', 'obsidian', 'bronze']
+        && data.sectionOrder is list && data.sectionOrder.size() >= 1 && data.sectionOrder.size() <= 12
+        && data.sectionOrder[0] is string
+        && data.hiddenSections is list && data.hiddenSections.size() <= 12
+        && (data.hiddenSections.size() == 0 || data.hiddenSections[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll(['title', 'summary', 'dateLabel', 'category', 'published', 'createdAt'])
+        && data.keys().hasOnly(['title', 'summary', 'dateLabel', 'category', 'published', 'createdAt'])
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 500
+        && data.dateLabel is string && data.dateLabel.size() >= 4 && data.dateLabel.size() <= 40
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 50
+        && data.published is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'displayName', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.role is string && data.role in ['Quản lý', 'Chuyên viên', 'Nội dung']
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPropertyListing(data) {
+      return data.keys().hasAll([
+          'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
+          'priceLabel', 'areaLabel', 'bedrooms', 'authorUid', 'authorName', 'authorRole',
+          'agencyName', 'approvalStatus', 'reviewNote', 'reviewedBy', 'imageSrc',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
+          'priceLabel', 'areaLabel', 'bedrooms', 'authorUid', 'authorName', 'authorRole',
+          'agencyName', 'approvalStatus', 'reviewNote', 'reviewedBy', 'imageSrc',
+          'createdAt', 'updatedAt'
+        ])
+        && data.category is string && data.category in ['Chuyển nhượng', 'Cho thuê']
+        && data.projectName is string && data.projectName.size() >= 2 && data.projectName.size() <= 120
+        && data.subdivision is string && data.subdivision in ['A', 'B', 'C', 'D']
+        && data.unitCode is string && data.unitCode.size() >= 2 && data.unitCode.size() <= 24 && data.unitCode.matches('^[A-Z0-9\\-]+$')
+        && data.title is string && data.title.size() >= 6 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1000
+        && data.priceLabel is string && data.priceLabel.size() >= 2 && data.priceLabel.size() <= 60
+        && data.areaLabel is string && data.areaLabel.size() <= 80
+        && data.bedrooms is int && data.bedrooms >= 1 && data.bedrooms <= 12
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && data.authorRole is string && data.authorRole in ['admin', 'partner']
+        && data.agencyName is string && data.agencyName.size() <= 120
+        && data.approvalStatus is string && data.approvalStatus in ['Chờ duyệt', 'Đã duyệt', 'Từ chối']
+        && data.reviewNote is string && data.reviewNote.size() <= 300
+        && data.reviewedBy is string && data.reviewedBy.size() <= 100
+        && data.imageSrc is string && data.imageSrc.size() <= 260
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- 0. User Profiles (3-Role RBAC Registry; Self-Registration Locked to Customer) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().role == 'customer'
+            && incoming().status == 'active'
+            && incoming().partnerCode == ''
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'requestedRole', 'agencyName', 'partnerCode', 'status', 'displayName', 'phone', 'updatedAt']))
+          || (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().partnerCode == existing().partnerCode
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'requestedRole', 'agencyName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- 0b. Customer Saved Units (Strictly Owner-Scoped or Admin) ---
+    match /customerFavorites/{favId} {
+      allow get: if isValidId(favId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(favId)
+        && isVerified()
+        && isValidCustomerFavorite(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(favId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+    }
+
+    // --- 0c. Partner Referrals (Partner owns their referrals; Admin manages status/commission) ---
+    match /partnerReferrals/{referralId} {
+      allow get: if isValidId(referralId) && (isAdmin() || (isPartner() && existing().partnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isPartner() && resource.data.partnerUid == request.auth.uid);
+      allow create: if isValidId(referralId)
+        && isValidPartnerReferral(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isPartner()
+            && incoming().partnerUid == request.auth.uid
+            && incoming().status == 'Mới gửi'
+          )
+        );
+      allow update: if isValidId(referralId)
+        && isValidPartnerReferral(incoming())
+        && isAdmin()
+        && incoming().partnerUid == existing().partnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'commissionRate', 'unitCode', 'interest', 'updatedAt']);
+      allow delete: if isValidId(referralId) && isAdmin();
+    }
+
+    // --- 1. Leads (PII isolated to Admins; Public or Partner validated lead submission) ---
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().status == 'Khách mới'
+            && incoming().source == 'Web dự án'
+          )
+          || (
+            isPartner()
+            && incoming().status == 'Khách mới'
+            && incoming().source == 'Đối tác'
+          )
+        );
+
+      allow update: if isValidId(leadId)
+        && isValidLead(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignee', 'nextFollowUp', 'interest', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'source', 'interest', 'status', 'assignee', 'nextFollowUp', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(leadId) && isAdmin();
+
+      match /notes/{noteId} {
+        allow get: if isValidId(leadId) && isValidId(noteId) && isAdmin()
+          && exists(/databases/$(database)/documents/leads/$(leadId));
+        allow list: if isValidId(leadId) && isAdmin()
+          && exists(/databases/$(database)/documents/leads/$(leadId));
+        allow create: if isValidId(leadId) && isValidId(noteId)
+          && isValidLeadNote(incoming(), leadId)
+          && incoming().createdAt == request.time
+          && isAdmin()
+          && exists(/databases/$(database)/documents/leads/$(leadId));
+        allow update: if false;
+        allow delete: if isValidId(leadId) && isValidId(noteId) && isAdmin()
+          && exists(/databases/$(database)/documents/leads/$(leadId));
+      }
+    }
+
+    // --- 2. Inventory Units (Public non-PII read, Admin write) ---
+    match /units/{unitId} {
+      allow get: if isValidId(unitId);
+      allow list: if resource.data.subdivision in ['A', 'B', 'C', 'D'];
+      allow create: if isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'price', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['code', 'type', 'lotSpec', 'subdivision', 'price', 'status', 'viewType', 'updatedAt'])
+        );
+      allow delete: if isValidId(unitId) && isAdmin();
+    }
+
+    // --- 3. Appointments (Internal CRM, Admin only; verified customer can book visit) ---
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().createdAt == request.time
+        && (isAdmin() || (isVerified() && incoming().status == 'Hẹn xem dự án'));
+      allow update: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['time', 'customerName', 'detail', 'status', 'subdivision']);
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+
+    // --- 4. Deals (Internal Sales Pipeline, Admin only) ---
+    match /deals/{dealId} {
+      allow get: if isValidId(dealId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(dealId)
+        && isValidDeal(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(dealId)
+        && isValidDeal(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'valueLabel', 'staffName', 'updatedAt']);
+      allow delete: if isValidId(dealId) && isAdmin();
+    }
+
+    // --- 5. Site Configuration (Public read for website rendering, Admin write) ---
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isValidId(configId)
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(configId)
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'domain', 'seoTitle', 'hotline', 'defaultAssignee',
+          'accentTheme', 'sectionOrder', 'hiddenSections', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- 6. Project News (Public reads published only, Admin manages all) ---
+    match /news/{articleId} {
+      allow get: if isValidId(articleId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(articleId)
+        && isValidNewsArticle(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isValidId(articleId)
+        && isValidNewsArticle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'dateLabel', 'category', 'published']);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // --- 7. Admins Registry (Admin only, prevents self-privilege escalation) ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerified() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // --- 8. Property Listings (Partner create/edit always forced to 'Chờ duyệt'; Admin approves/rejects/edits all) ---
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().approvalStatus == 'Đã duyệt'
+        || isAdmin()
+        || (isPartner() && existing().authorUid == request.auth.uid)
+      );
+      allow list: if resource.data.approvalStatus == 'Đã duyệt'
+        || isAdmin()
+        || (isPartner() && resource.data.authorUid == request.auth.uid);
+
+      allow create: if isValidId(listingId)
+        && isVerified()
+        && isValidPropertyListing(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && (
+          isAdmin()
+          || (
+            isPartner()
+            && incoming().authorRole == 'partner'
+            && incoming().approvalStatus == 'Chờ duyệt'
+            && incoming().reviewNote == ''
+            && incoming().reviewedBy == ''
+          )
+        );
+
+      allow update: if isValidId(listingId)
+        && isVerified()
+        && isValidPropertyListing(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().authorRole == existing().authorRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
+              'priceLabel', 'areaLabel', 'bedrooms', 'agencyName', 'approvalStatus',
+              'reviewNote', 'reviewedBy', 'imageSrc', 'updatedAt'
+            ])
+          )
+          || (
+            isPartner()
+            && existing().authorUid == request.auth.uid
+            && incoming().approvalStatus == 'Chờ duyệt'
+            && incoming().reviewNote == ''
+            && incoming().reviewedBy == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
+              'priceLabel', 'areaLabel', 'bedrooms', 'agencyName', 'approvalStatus',
+              'reviewNote', 'reviewedBy', 'imageSrc', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(listingId)
+        && (isAdmin() || (isPartner() && existing().authorUid == request.auth.uid));
+    }
+  }
+}

@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --accent-primary: #1B4332;
+  --accent-hover: #123124;
+  --accent-soft: #EDF4F0;
+  --accent-border: #C7D9CF;
+  --accent-bronze: #D4A373;
+  --surface-cream: #F4EFEA;
+}
+
+[data-accent="forest"] {
+  --accent-primary: #1B4332;
+  --accent-hover: #123124;
+  --accent-soft: #EDF4F0;
+  --accent-border: #C7D9CF;
+  --accent-bronze: #D4A373;
+}
+
+[data-accent="jade"] {
+  --accent-primary: #0F5143;
+  --accent-hover: #0B3E33;
+  --accent-soft: #EBF3F0;
+  --accent-border: #C4DAD3;
+  --accent-bronze: #9C7840;
+}
+
+[data-accent="obsidian"] {
+  --accent-primary: #182226;
+  --accent-hover: #0D1417;
+  --accent-soft: #EEF1F2;
+  --accent-border: #CFD6D9;
+  --accent-bronze: #D4A373;
+}
+
+[data-accent="bronze"] {
+  --accent-primary: #7C582B;
+  --accent-hover: #62441F;
+  --accent-soft: #F7F2EB;
+  --accent-border: #E2D3BE;
+  --accent-bronze: #1B4332;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media print {
+  html.screen-guard-active body {
+    display: none !important;
+  }
+}
+
+
+/* ------------------------------------------------------------------
+ * Staff workspace dark theme
+ * Applied when AdminLayout resolves workspaceTheme (dark / auto at night /
+ * system dark) and sets data-admin-theme="dark" on its root.
+ * Views use hard-coded light hex utilities (bg-[#F9F7F1], text-[#15241F], ...),
+ * so we remap the light palette families here instead of touching ~40 files.
+ * Selectors match only base tokens (preceded by start or a space) so variant
+ * classes like hover:bg-[#EFEAD9] are not affected.
+ * ------------------------------------------------------------------ */
+[data-admin-theme='dark'] {
+  color-scheme: dark;
+  --admin-surface: #18211d;
+  --admin-surface-2: #1f2a25;
+  --admin-border: #2c3a34;
+  --admin-text: #e6ece9;
+  --admin-text-muted: #a9b5af;
+  --admin-accent-text: #7fd1a8;
+}
+
+[data-admin-theme='dark'] :is([class^='bg-white'], [class*=' bg-white'], [class^='bg-[#F'], [class*=' bg-[#F'], [class^='bg-[#E'], [class*=' bg-[#E']) {
+  background-color: var(--admin-surface);
+}
+[data-admin-theme='dark'] :is([class^='bg-[#FA'], [class*=' bg-[#FA'], [class^='bg-[#F4'], [class*=' bg-[#F4'], [class^='bg-[#F1'], [class*=' bg-[#F1'], [class^='bg-[#ED'], [class*=' bg-[#ED'], [class^='bg-[#EF'], [class*=' bg-[#EF']) {
+  background-color: var(--admin-surface-2);
+}
+[data-admin-theme='dark'] :is([class^='bg-[#D9'], [class*=' bg-[#D9']) {
+  background-color: #2f3d37;
+}
+
+[data-admin-theme='dark'] :is([class^='text-[#1'], [class*=' text-[#1'], [class^='text-[#2'], [class*=' text-[#2'], [class^='text-[#3'], [class*=' text-[#3'], [class^='text-[#4'], [class*=' text-[#4']) {
+  color: var(--admin-text);
+}
+[data-admin-theme='dark'] :is([class^='text-[#5'], [class*=' text-[#5'], [class^='text-[#6'], [class*=' text-[#6'], [class^='text-[#7'], [class*=' text-[#7']) {
+  color: var(--admin-text-muted);
+}
+[data-admin-theme='dark'] :is([class^='text-[#0'], [class*=' text-[#0']) {
+  color: var(--admin-accent-text);
+}
+
+[data-admin-theme='dark'] :is([class*='border-[#E'], [class*='border-[#D'], [class*='divide-[#E']) {
+  border-color: var(--admin-border);
+}
+
+[data-admin-theme='dark'] [class*='hover:bg-[#']:not([class^='bg-[#0'], [class*=' bg-[#0'], [class*='hover:bg-[#0']):hover,
+[data-admin-theme='dark'] [class*='hover:bg-white']:hover {
+  background-color: #26332d;
+}
+
+/* Keep primary action buttons readable (white text on brand green) */
+[data-admin-theme='dark'] :is([class^='bg-[#0'], [class*=' bg-[#0']) {
+  color: #fff;
+}
+
+[data-admin-theme='dark'] :is(input, select, textarea) {
+  color: var(--admin-text);
+}
+[data-admin-theme='dark'] :is(input, textarea)::placeholder {
+  color: #7d8a84;
+}
+@media (max-width: 639px) {
+  #dang-ky :is(input, button), #qc-name, #qc-phone {
+    font-size: 16px;
+    scroll-margin-block: 6rem;
+  }
+}

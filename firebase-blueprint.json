@@ -1,0 +1,711 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Khách hàng đăng ký tư vấn bất động sản Vinhomes Mỹ Lâm (chứa thông tin PII, chỉ admin được đọc/sửa).",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Họ và tên khách hàng"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\s().-]{9,20}$",
+          "description": "Số điện thoại liên hệ"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Web dự án", "Facebook", "Zalo", "Hotline", "Giới thiệu", "Sự kiện", "Đối tác"],
+          "description": "Nguồn khách hàng"
+        },
+        "interest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Phân khu hoặc dòng sản phẩm khách quan tâm"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Khách mới", "Đang chăm sóc", "Hẹn xem dự án", "Đã chốt"],
+          "description": "Trạng thái chăm sóc khách hàng"
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nhân viên kinh doanh phụ trách"
+        },
+        "nextFollowUp": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Lịch hẹn chăm sóc tiếp theo"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian tạo (server timestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật gần nhất (server timestamp)"
+        }
+      },
+      "required": ["fullName", "phone", "source", "interest", "status", "assignee", "nextFollowUp", "createdAt", "updatedAt"]
+    },
+    "LeadNote": {
+      "title": "LeadNote",
+      "description": "Một mục trong nhật ký chăm sóc khách hàng thuộc phân tập con của Lead.",
+      "type": "object",
+      "properties": {
+        "leadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Mã khách hàng liên kết"
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nhãn giờ hiển thị (ví dụ 10:20)"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Nội dung ghi chú chăm sóc"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Tên nhân sự ghi chú"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID người tạo ghi chú"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian tạo (server timestamp)"
+        }
+      },
+      "required": ["leadId", "timeLabel", "content", "authorName", "authorUid", "createdAt"]
+    },
+    "Unit": {
+      "title": "Unit",
+      "description": "Mã căn trong bảng hàng Vinhomes Mỹ Lâm (không chứa PII, khách xem được trạng thái quỹ căn).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Mã căn (ví dụ A-012)"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Biệt thự song lập", "Biệt thự đơn lập", "Dinh thự VIP", "Liền kề"],
+          "description": "Loại hình sản phẩm"
+        },
+        "lotSpec": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Thông số lô đất và số tầng"
+        },
+        "subdivision": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Mã phân khu"
+        },
+        "price": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Giá niêm yết hoặc '—' khi chưa công bố"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Còn hàng", "Đang giữ chỗ", "Đã đặt cọc", "Đã bán"],
+          "description": "Trạng thái quỹ căn"
+        },
+        "viewType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Hướng view cảnh quan"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật (server timestamp)"
+        }
+      },
+      "required": ["code", "type", "lotSpec", "subdivision", "price", "status", "viewType", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Lịch hẹn tư vấn / xem nhà mẫu / ký cọc trong ngày (chỉ admin đọc/ghi).",
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "description": "Giờ hẹn (ví dụ 09:00)"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Tên khách hàng"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Nội dung lịch hẹn"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Hẹn xem dự án", "Gọi tư vấn", "Ký đặt cọc", "Hoàn thành"],
+          "description": "Trạng thái lịch hẹn"
+        },
+        "subdivision": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "Tất cả"],
+          "description": "Phân khu liên quan"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian tạo (server timestamp)"
+        }
+      },
+      "required": ["time", "customerName", "detail", "status", "subdivision", "createdAt"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "Giao dịch booking, đặt cọc, HĐMB trong hệ thống kinh doanh (chỉ admin).",
+      "type": "object",
+      "properties": {
+        "unitCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Mã căn giao dịch"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Tên khách hàng giao dịch"
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["Booking", "Đặt cọc", "HĐMB"],
+          "description": "Giai đoạn giao dịch"
+        },
+        "valueLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Giá trị giao dịch hoặc ghi chú"
+        },
+        "staffName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Chuyên viên phụ trách"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật (server timestamp)"
+        }
+      },
+      "required": ["unitCode", "customerName", "stage", "valueLabel", "staffName", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Cấu hình hiển thị công khai của Web dự án Spring Town.",
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Tên miền hiển thị"
+        },
+        "seoTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Tiêu đề hiển thị trên Google"
+        },
+        "hotline": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "description": "Hotline hiển thị trên website"
+        },
+        "defaultAssignee": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nhân sự mặc định nhận khách đăng ký từ form"
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["jade", "forest", "obsidian", "bronze"],
+          "description": "Bảng màu thương hiệu"
+        },
+        "sectionOrder": {
+          "type": "array",
+          "description": "Thứ tự tối đa 10 phần hiển thị trên trang chủ"
+        },
+        "hiddenSections": {
+          "type": "array",
+          "description": "Danh sách tối đa 10 phần đang ẩn"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật (server timestamp)"
+        }
+      },
+      "required": ["domain", "seoTitle", "hotline", "defaultAssignee", "accentTheme", "sectionOrder", "hiddenSections", "updatedAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Tin tức dự án hiển thị công khai khi mục Tin tức được bật.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160,
+          "description": "Tiêu đề bài viết"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "description": "Tóm tắt ngắn"
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "description": "Ngày đăng"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50,
+          "description": "Chuyên mục"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Trạng thái xuất bản"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian tạo (server timestamp)"
+        }
+      },
+      "required": ["title", "summary", "dateLabel", "category", "published", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Danh sách quản trị viên hệ thống (chỉ admin đọc/quản lý).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Email quản trị viên"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Quản lý", "Chuyên viên", "Nội dung"],
+          "description": "Vai trò phân quyền"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Tên hiển thị"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cấp quyền"
+        }
+      },
+      "required": ["email", "role", "displayName", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Hồ sơ tài khoản đa vai trò (Quản trị viên, Khách hàng, Đối tác) được cách ly PII theo chủ sở hữu.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID của người dùng"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Email đăng nhập"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Họ và tên hiển thị"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Số điện thoại liên hệ"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "customer", "partner"],
+          "description": "Vai trò được phân quyền chính thức"
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["none", "partner"],
+          "description": "Yêu cầu nâng cấp tài khoản lên đối tác phân phối"
+        },
+        "agencyName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Tên sàn / đại lý phân phối (dành cho đối tác)"
+        },
+        "partnerCode": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Mã đối tác do quản trị viên cấp"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending"],
+          "description": "Trạng thái kích hoạt tài khoản"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian tạo tài khoản"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật gần nhất"
+        }
+      },
+      "required": ["uid", "email", "displayName", "phone", "role", "requestedRole", "agencyName", "partnerCode", "status", "createdAt", "updatedAt"]
+    },
+    "CustomerFavorite": {
+      "title": "CustomerFavorite",
+      "description": "Danh sách mã căn yêu thích của từng khách hàng đã đăng nhập.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID khách hàng sở hữu"
+        },
+        "unitCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Mã căn đã lưu"
+        },
+        "subdivision": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Phân khu của mã căn"
+        },
+        "unitType": {
+          "type": "string",
+          "enum": ["Biệt thự song lập", "Biệt thự đơn lập", "Dinh thự VIP", "Liền kề"],
+          "description": "Loại hình sản phẩm"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Ghi chú riêng của khách hàng"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian lưu"
+        }
+      },
+      "required": ["userId", "unitCode", "subdivision", "unitType", "note", "createdAt"]
+    },
+    "PartnerReferral": {
+      "title": "PartnerReferral",
+      "description": "Hồ sơ khách hàng do đối tác / sàn phân phối giới thiệu.",
+      "type": "object",
+      "properties": {
+        "partnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID đối tác giới thiệu"
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Tên chuyên viên đối tác"
+        },
+        "agencyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Tên sàn liên kết / đại lý"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Họ tên khách hàng giới thiệu"
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\s().-]{9,20}$",
+          "description": "Số điện thoại khách hàng giới thiệu"
+        },
+        "unitCode": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Mã căn dự kiến giữ chỗ"
+        },
+        "interest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Nhu cầu phân khu / sản phẩm"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Mới gửi", "Đã xác nhận", "Đang chăm sóc", "Đã đặt cọc", "Đã chốt"],
+          "description": "Trạng thái ghi nhận giao dịch giới thiệu"
+        },
+        "commissionRate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Tỷ lệ hoa hồng áp dụng"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian gửi giới thiệu"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời gian cập nhật gần nhất"
+        }
+      },
+      "required": ["partnerUid", "partnerName", "agencyName", "customerName", "customerPhone", "unitCode", "interest", "status", "commissionRate", "createdAt", "updatedAt"]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Bài đăng chuyển nhượng / cho thuê bất động sản của Quản trị viên và Đối tác / Đại lý kèm quy trình Admin kiểm duyệt.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["Chuyển nhượng", "Cho thuê"],
+          "description": "Phân loại tin đăng"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Tên dự án"
+        },
+        "subdivision": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Phân khu"
+        },
+        "unitCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Mã căn bất động sản"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 160,
+          "description": "Tiêu đề bài đăng"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Nội dung mô tả chi tiết bài đăng"
+        },
+        "priceLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Mức giá hiển thị"
+        },
+        "areaLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Diện tích và kết cấu"
+        },
+        "bedrooms": {
+          "type": "integer",
+          "description": "Số phòng ngủ (1-12)"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID tác giả bài đăng"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Tên người đăng"
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["admin", "partner"],
+          "description": "Vai trò người đăng"
+        },
+        "agencyName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Tên sàn / đại lý hoặc đơn vị"
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["Chờ duyệt", "Đã duyệt", "Từ chối"],
+          "description": "Trạng thái kiểm duyệt của Admin"
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Ghi chú duyệt hoặc lý do từ chối từ Admin"
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Tên quản trị viên phê duyệt"
+        },
+        "imageSrc": {
+          "type": "string",
+          "maxLength": 260,
+          "description": "Đường dẫn ảnh minh họa"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo bài đăng"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật gần nhất"
+        }
+      },
+      "required": [
+        "category", "projectName", "subdivision", "unitCode", "title", "description",
+        "priceLabel", "areaLabel", "bedrooms", "authorUid", "authorName", "authorRole",
+        "agencyName", "approvalStatus", "reviewNote", "reviewedBy", "imageSrc",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Hồ sơ tài khoản đa vai trò; người dùng tự tạo mặc định role 'customer', chỉ admin nâng cấp lên 'partner' hoặc 'admin'."
+    },
+    "/customerFavorites/{favId}": {
+      "schema": { "$ref": "#/entities/CustomerFavorite" },
+      "description": "Danh sách căn yêu thích của khách hàng; chỉ chủ sở hữu hoặc admin đọc/xóa."
+    },
+    "/partnerReferrals/{referralId}": {
+      "schema": { "$ref": "#/entities/PartnerReferral" },
+      "description": "Danh sách khách hàng giới thiệu của đối tác; đối tác chỉ xem/tạo hồ sơ của chính mình, admin cập nhật trạng thái & hoa hồng."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Khách hàng đăng ký tư vấn; khách công khai hoặc đối tác đã duyệt có thể tạo mới với status 'Khách mới', chỉ admin được đọc/cập nhật/xóa."
+    },
+    "/leads/{leadId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LeadNote" },
+      "description": "Nhật ký chăm sóc khách hàng; chỉ admin được truy cập và yêu cầu parent lead tồn tại."
+    },
+    "/units/{unitId}": {
+      "schema": { "$ref": "#/entities/Unit" },
+      "description": "Quỹ căn bảng hàng Vinhomes Mỹ Lâm; công khai đọc trạng thái, chỉ admin tạo/sửa/xóa."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Lịch hẹn tư vấn và xem dự án; khách đã xác minh có thể đặt lịch mới, chỉ admin đọc/cập nhật/xóa."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "Quản lý giao dịch Booking, Đặt cọc, HĐMB; chỉ admin truy cập."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Cấu hình trang web dự án (document 'main'); công khai đọc, chỉ admin cập nhật."
+    },
+    "/news/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Tin tức dự án; công khai đọc bài đã xuất bản, chỉ admin quản lý."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Danh sách UID quản trị viên được ủy quyền."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Bài đăng chuyển nhượng & cho thuê; đối tác tạo/chỉnh sửa bài đăng luôn về trạng thái 'Chờ duyệt', chỉ Admin có quyền phê duyệt, từ chối hoặc chỉnh sửa mọi bài viết."
+    }
+  }
+}

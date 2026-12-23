@@ -1,0 +1,6 @@
+{
+  "name": "Spring Town — Vinhomes Mỹ Lâm",
+  "description": "Đô thị nghỉ dưỡng khoáng nóng Vinhomes Mỹ Lâm (540 ha, Tuyên Quang) và cổng quản trị kinh doanh bất động sản Spring Town.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

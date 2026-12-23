@@ -1,0 +1,87 @@
+{
+  "updatedDate": "14/12/2026",
+  "sourceNote": "Tệp dữ liệu mẫu giả (example). Trong môi trường thật, đặt tệp JSON ngoài repo và cấu hình biến môi trường INTERNAL_PROJECTS_PATH.",
+  "memberProjects": [
+    {
+      "id": "sample-project-north",
+      "slug": "sample-project-north",
+      "name": "Dự án Mẫu Miền Bắc (Demo)",
+      "region": "Miền Bắc",
+      "province": "Hà Nội",
+      "location": "Khu đô thị mẫu phía Đông, Hà Nội",
+      "type": "Cao tầng",
+      "status": "Đang mở bán",
+      "developer": "Chủ đầu tư Mẫu",
+      "developerGroup": "Khác",
+      "scale": "2 tòa tháp mẫu",
+      "summary": "Dữ liệu mẫu giả để minh họa cấu trúc tệp INTERNAL_PROJECTS_PATH cho cổng Quản trị & Đối tác.",
+      "highlights": [
+        "Dữ liệu minh họa cấu trúc JSON nội bộ",
+        "Thay thế bằng tệp thật nằm ngoài repository"
+      ],
+      "locationHighlights": [
+        "Vị trí mẫu minh họa"
+      ],
+      "progressMilestones": [
+        "Tháng 12/2026: Mốc tiến độ mẫu"
+      ],
+      "hasInventory": false,
+      "hasMasterplan": false,
+      "memberOnly": true,
+      "sourceUrl": "https://example.com",
+      "progressSourceUrl": "https://example.com",
+      "sourceDate": "14/12/2026"
+    },
+    {
+      "id": "sample-project-south",
+      "slug": "sample-project-south",
+      "name": "Dự án Mẫu Miền Nam (Demo)",
+      "region": "Miền Nam",
+      "province": "TP. Hồ Chí Minh",
+      "location": "Khu đô thị mẫu phía Nam, TP. HCM",
+      "type": "Thấp tầng",
+      "status": "Sắp mở bán",
+      "developer": "Chủ đầu tư Mẫu",
+      "developerGroup": "Khác",
+      "scale": "1 phân khu mẫu",
+      "summary": "Bản ghi dự án mẫu thứ hai giúp kiểm thử bộ lọc vùng miền và cấu trúc hiển thị nội bộ.",
+      "highlights": [
+        "Không chứa thông tin nội bộ thật",
+        "Không chứa số điện thoại cá nhân"
+      ],
+      "locationHighlights": [
+        "Kết nối trục mẫu"
+      ],
+      "progressMilestones": [
+        "Quý IV/2026: Hoàn thiện hạ tầng mẫu"
+      ],
+      "hasInventory": false,
+      "hasMasterplan": false,
+      "memberOnly": true,
+      "sourceUrl": "https://example.com",
+      "progressSourceUrl": "https://example.com",
+      "sourceDate": "14/12/2026"
+    }
+  ],
+  "featuredUnits": [
+    {
+      "id": "fu-sample-01",
+      "projectId": "sample-project-north",
+      "code": "DEMO-01",
+      "unitType": "Căn hộ mẫu 2PN · 70 m²",
+      "priceLabelType": "giá niêm yết",
+      "priceDisplay": "Liên hệ",
+      "note": "Dữ liệu giả minh họa cấu trúc featuredUnits.",
+      "updatedDate": "14/12/2026"
+    }
+  ],
+  "projectNews": [
+    {
+      "id": "pn-sample-01",
+      "projectId": "sample-project-north",
+      "title": "Bản tin mẫu minh họa cấu trúc projectNews",
+      "date": "14/12/2026",
+      "sourceUrl": "https://example.com"
+    }
+  ]
+}
