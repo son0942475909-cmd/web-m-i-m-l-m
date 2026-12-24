@@ -7,6 +7,7 @@ import { GALLERY_CATEGORIES, GALLERY_PHOTOS } from '../../../data/projectData';
 import { resolveRouteFromLocation } from '../../../services/routing';
 import {
   breadcrumbs,
+  cameraAvifSource,
   cameraSource,
   destinations,
   findStop,
@@ -180,5 +181,21 @@ test('The camera and preloader use responsive crops, with a small local choice o
     assert.ok(existsSync('.' + small.src));
     assert.equal(small.srcSet, undefined);
     assert.deepEqual(cameraSource(view, true, true), small);
+  }
+});
+
+test('The opening AVIF set mirrors the WebP sizes, with no extra requests on other stops or metered data', () => {
+  const first = views[0];
+  const avif = cameraAvifSource(first, false);
+  assert.ok(avif);
+  assert.equal(avif.replaceAll('.avif', '.webp'), cameraSource(first, false).srcSet);
+  for (const entry of avif.split(', ')) {
+    const [url] = entry.split(' ');
+    assert.match(url, /\.avif$/);
+    assert.ok(existsSync('.' + url), 'Missing panorama: ' + url);
+  }
+  assert.equal(cameraAvifSource(first, true), undefined);
+  for (const view of [...views.slice(1), ...walkViews]) {
+    assert.equal(cameraAvifSource(view, false), undefined);
   }
 });

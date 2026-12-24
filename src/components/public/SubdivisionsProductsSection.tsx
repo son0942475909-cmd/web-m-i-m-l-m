@@ -4,7 +4,7 @@ import { SUBDIVISIONS } from '../../data/projectData';
 import { MY_LAM_SOURCE_SUMMARY } from '../../data/myLamFacts';
 import type { SubdivisionId } from '../../types/realEstate';
 import { filterUnits } from '../../utils/realEstateLogic';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 
 interface SubdivisionsProductsSectionProps {
   showSubdivisions: boolean;
@@ -18,7 +18,7 @@ function SubdivisionExplorer({
   onSelectInterest,
   setSelectedSubdivision,
 }: Pick<SubdivisionsProductsSectionProps, 'onSelectInterest' | 'setSelectedSubdivision'>) {
-  const { units } = useSpringTown();
+  const { units } = usePublicSite();
   const [zone, setZone] = useState(SUBDIVISIONS[0]);
   const available = units.filter((u) => u.subdivision === zone.id && u.status === 'Còn hàng');
 
@@ -103,7 +103,7 @@ export function SubdivisionsProductsSection({
   selectedSubdivision,
   setSelectedSubdivision,
 }: SubdivisionsProductsSectionProps) {
-  const { units } = useSpringTown();
+  const { units } = usePublicSite();
 
   const publicFilteredUnits = useMemo(
     () => filterUnits(units, { subdivision: selectedSubdivision }),

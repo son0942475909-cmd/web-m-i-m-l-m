@@ -131,72 +131,21 @@ export function LoginPortal() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-10 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        {/* Left Editorial Role Context Panel */}
-        <section
-          aria-label="Thông tin vai trò đăng nhập"
-          className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-[#1E352E] bg-[#12201C] text-white p-7 sm:p-9 flex flex-col justify-between min-h-[360px]"
-        >
-          <img
-            src={activeConfig.heroImage.src}
-            srcSet={activeConfig.heroImage.srcSet}
-            sizes="(max-width: 1023px) 100vw, 50vw"
-            alt={activeConfig.portalName}
-            className="absolute inset-0 w-full h-full object-cover opacity-25 transition-opacity duration-500"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1A16] via-[#0F241E]/85 to-[#0F241E]/70" />
-
-          <div className="relative z-10 space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.12em] uppercase text-[#C9A86A]">
-                <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-                {activeConfig.portalName}
-              </span>
-              <span className="text-[11px] font-mono-tabular text-white/70">
-                {activeConfig.shortTag}
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="font-display text-3xl sm:text-4xl font-semibold leading-tight text-white">
-                {activeConfig.headline}
-              </h1>
-              <p className="text-sm text-white/80 leading-relaxed">{activeConfig.subtitle}</p>
-            </div>
-
-            <ul className="space-y-3 pt-2 border-t border-white/15">
-              {activeConfig.highlights.map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-sm text-white/90">
-                  <CheckCircle2
-                    className="w-4 h-4 text-[#C9A86A] shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="relative z-10 pt-6 mt-6 border-t border-white/15">
-            <p className="text-xs text-white/70 leading-relaxed">{activeConfig.securityNote}</p>
-          </div>
-        </section>
-
-        {/* Right 3-Role Login Form & Access Controls */}
+      <main className="ml-access flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-5 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <section
           aria-label="Chọn đối tượng và đăng nhập"
-          className="lg:col-span-7 bg-white border border-[#E2E7E4] rounded-2xl p-7 sm:p-10 flex flex-col justify-between space-y-7"
+          className="lg:order-2 lg:col-span-7 bg-white border border-[#E2E7E4] rounded-2xl p-5 sm:p-10 flex flex-col justify-between space-y-7"
         >
           <div className="space-y-6">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#805C29]">
-                Đăng nhập hệ thống · Vinhomes Mỹ Lâm
+                Tài khoản · Vinhomes Mỹ Lâm
               </p>
-              <h2 className="font-display text-3xl font-semibold text-[#12201C]">
-                Chọn đối tượng truy cập
-              </h2>
+              <h1 className="font-display text-3xl font-semibold text-[#12201C]">
+                Đăng nhập
+              </h1>
               <p className="text-sm text-[#52605A]">
-                Mỗi vai trò có không gian làm việc và phạm vi phân quyền dữ liệu riêng biệt.
+                Chọn vai trò để vào không gian làm việc của bạn.
               </p>
             </div>
 
@@ -231,9 +180,9 @@ export function LoginPortal() {
 
             {/* 3-Role Selector Tabs */}
             <div
-              role="tablist"
+              role="group"
               aria-label="Chọn vai trò đăng nhập"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+              className="ml-roles grid grid-cols-3 gap-1.5 sm:gap-3"
             >
               {ROLE_CONFIGS.map((role) => {
                 const Icon = role.icon;
@@ -242,16 +191,15 @@ export function LoginPortal() {
                   <button
                     key={role.id}
                     type="button"
-                    role="tab"
-                    aria-selected={isSelected}
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedRole(role.id)}
-                    className={`text-left rounded-xl border p-4 transition-all cursor-pointer ${
+                    className={`rounded-xl border px-1.5 py-3 sm:p-4 text-center sm:text-left transition-colors cursor-pointer ${
                       isSelected
                         ? 'border-[#0F5143] bg-[#F2F7F5] shadow-[0_0_0_1px_#0F5143]'
                         : 'border-[#E2E7E4] bg-[#FAFBF9] hover:border-[#BFCBC5] hover:bg-white'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center justify-center sm:justify-between gap-2 mb-2">
                       <span
                         className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                           isSelected
@@ -262,11 +210,11 @@ export function LoginPortal() {
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </span>
                       {isSelected && (
-                        <span className="text-[11px] font-semibold text-[#0F5143]">Đang chọn</span>
+                        <span className="hidden sm:inline text-[11px] font-semibold text-[#0F5143]">Đang chọn</span>
                       )}
                     </div>
-                    <p className="text-sm font-semibold text-[#12201C]">{role.label}</p>
-                    <p className="text-xs text-[#52605A] mt-0.5">{role.shortTag}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-[#12201C]">{role.label}</p>
+                    <p className="hidden sm:block text-xs text-[#52605A] mt-0.5">{role.shortTag}</p>
                   </button>
                 );
               })}
@@ -299,13 +247,13 @@ export function LoginPortal() {
                 type="button"
                 disabled={loadingGoogle}
                 onClick={handleGoogleLogin}
-                className="w-full h-12 px-5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2.5 transition-opacity hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-12 px-2 py-2 sm:px-5 rounded-xl text-[13px] sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-opacity hover:opacity-95 disabled:opacity-60 cursor-pointer"
                 style={{ backgroundColor: 'var(--accent-primary)' }}
               >
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 {loadingGoogle
                   ? 'Đang xác thực với Google...'
-                  : `Đăng nhập bằng Google · ${activeConfig.label}`}
+                  : <span>Đăng nhập bằng Google<span className="sr-only sm:not-sr-only"> · {activeConfig.label}</span></span>}
               </button>
 
               {authError && (
@@ -356,15 +304,14 @@ export function LoginPortal() {
                 </div>
               </>
             ) : (
-              <div className="rounded-xl border border-[#DCE6E1] bg-[#F4F8F6] px-4 py-3 text-xs text-[#3B5249] leading-relaxed">
-                Chế độ xem thử đã được tắt ở bản vận hành chính thức. Vui lòng sử dụng tài khoản
-                Google đã xác minh để truy cập đúng phân quyền.
-              </div>
+              <p className="text-xs text-[#3B5249] leading-relaxed">
+                Dùng tài khoản Google đã xác minh. Bạn chỉ có thể truy cập các mục được cấp quyền.
+              </p>
             )}
           </div>
 
           {/* Quick comparison strip of the 3 roles */}
-          <div className="pt-5 border-t border-[#E6EBE8] grid grid-cols-3 gap-3 text-xs">
+          <div className="ml-access-roles pt-5 border-t border-[#E6EBE8] grid sm:grid-cols-3 gap-3 text-xs">
             <div>
               <p className="font-semibold text-[#12201C]">Khách hàng</p>
               <p className="text-[#53665D] mt-0.5">Lưu căn · Đặt lịch · Theo dõi cọc</p>
@@ -377,6 +324,59 @@ export function LoginPortal() {
               <p className="font-semibold text-[#12201C]">Quản trị viên</p>
               <p className="text-[#53665D] mt-0.5">CRM · Bảng hàng · Duyệt quyền</p>
             </div>
+          </div>
+        </section>
+
+        <section
+          aria-label="Thông tin vai trò đăng nhập"
+          className="lg:order-1 lg:col-span-5 relative overflow-hidden rounded-2xl border border-[#1E352E] bg-[#12201C] text-white p-7 sm:p-9 flex flex-col justify-between min-h-[360px]"
+        >
+          <img
+            src={activeConfig.heroImage.src}
+            srcSet={activeConfig.heroImage.srcSet}
+            sizes="(max-width: 1023px) 100vw, 50vw"
+            alt=""
+            width={activeConfig.heroImage.width}
+            height={activeConfig.heroImage.height}
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover opacity-25 transition-opacity duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1A16] via-[#0F241E]/85 to-[#0F241E]/70" />
+
+          <div className="relative z-10 space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.12em] uppercase text-[#C9A86A]">
+                <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                {activeConfig.portalName}
+              </span>
+              <span className="hidden sm:inline text-xs text-white/80">
+                {activeConfig.shortTag}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold leading-tight text-white">
+                {activeConfig.headline}
+              </h2>
+              <p className="text-sm text-white/80 leading-relaxed">{activeConfig.subtitle}</p>
+            </div>
+
+            <ul className="space-y-3 pt-2 border-t border-white/15">
+              {activeConfig.highlights.map((item) => (
+                <li key={item} className="flex items-start gap-2.5 text-sm text-white/90">
+                  <CheckCircle2
+                    className="w-4 h-4 text-[#C9A86A] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="relative z-10 pt-6 mt-6 border-t border-white/15">
+            <p className="text-xs text-white/70 leading-relaxed">{activeConfig.securityNote}</p>
           </div>
         </section>
       </main>

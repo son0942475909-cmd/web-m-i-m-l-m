@@ -220,6 +220,12 @@ export interface TourView extends Pick<Stop, 'image' | 'aspect' | 'focus' | 'foc
   walking?: boolean;
 }
 
+// Only the opening panorama has AVIF variants. The WebP set also covers older browsers.
+const overviewAvif = MY_LAM_PHOTOS.overview.srcSet.replaceAll('.webp', '.avif');
+export function cameraAvifSource(view: TourView, saveData: boolean) {
+  return !saveData && view.image === overview.image ? overviewAvif : undefined;
+}
+
 // A landscape photo fitted with object-fit: cover can be much wider than the screen.
 // Use the same candidate for preloading and display, including on tall phones.
 export function cameraSource(view: TourView, saveData: boolean, zoomed = false) {

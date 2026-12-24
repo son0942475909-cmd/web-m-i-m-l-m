@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, PhoneCall, X } from 'lucide-react';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 import { validateLeadInput } from '../../utils/realEstateLogic';
 import {
   evaluateLeadFormSpam,
@@ -32,7 +32,7 @@ export function QuickConsultModal({
   hotlineDigits,
   onClose,
 }: QuickConsultModalProps) {
-  const { submitPublicLead } = useSpringTown();
+  const { submitPublicLead } = usePublicSite();
   const isOpen = interest !== null;
 
   const [fullName, setFullName] = useState('');

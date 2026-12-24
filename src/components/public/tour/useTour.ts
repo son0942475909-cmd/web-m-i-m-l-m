@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readSettings, settingsKey } from './preferences';
-import { cameraSource, findView, sequence, stopLink, tour360Link, views, type Stop, type TourView } from './itinerary';
+import { cameraAvifSource, cameraSource, findView, sequence, stopLink, tour360Link, views, type Stop, type TourView } from './itinerary';
 
 interface Scene {
   view: TourView;
@@ -10,10 +10,19 @@ interface Scene {
 }
 
 const center = '50% 50%';
-function preload(view: TourView, priority: 'low' | 'high', saveData: boolean) {
+function preload(view: TourView, priority: 'low' | 'high', saveData: boolean, avifSrcSet?: string) {
   const source = cameraSource(view, saveData);
   const photo = new Image();
   photo.fetchPriority = priority;
+  // Let the browser select the same format and size as the visible camera on return visits.
+  if (avifSrcSet) {
+    const picture = document.createElement('picture');
+    const preferred = document.createElement('source');
+    preferred.type = 'image/avif';
+    preferred.srcset = avifSrcSet;
+    if (source.sizes) preferred.sizes = source.sizes;
+    picture.append(preferred, photo);
+  }
   if (source.sizes) photo.sizes = source.sizes;
   if (source.srcSet) photo.srcset = source.srcSet;
   photo.src = source.src;
@@ -30,6 +39,7 @@ export function useTour(enabled: boolean) {
   const [target, setTarget] = useState(scene.view);
   const [viewing, setViewing] = useState(window.location.hash === tour360Link);
   const [zoom, setZoom] = useState(1);
+  const [preferWebp, setPreferWebp] = useState(false);
   const [failure, setFailure] = useState(false);
   const [retryView, setRetryView] = useState<TourView | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -124,7 +134,8 @@ export function useTour(enabled: boolean) {
       setScene({ view: target });
       return;
     }
-    const incoming = preload(target, 'high', settings.saveData);
+    const avif = preferWebp ? undefined : cameraAvifSource(target, settings.saveData);
+    const incoming = preload(target, 'high', settings.saveData, avif);
     const arrive = () => {
       if (!active) return;
       active = false;
@@ -161,12 +172,15 @@ export function useTour(enabled: boolean) {
       }
     };
     const timer = window.setTimeout(fail, 12000);
-    incoming.decode().then(arrive, fail);
+    incoming.decode().then(arrive, () => {
+      if (active && avif && incoming.currentSrc.endsWith('.avif')) setPreferWebp(true);
+      else fail();
+    });
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [loading, target, scene.view, settings.motion, settings.saveData, playlist]);
+  }, [loading, target, scene.view, settings.motion, settings.saveData, playlist, preferWebp]);
 
   useEffect(() => {
     if (!enabled || loading || !following || viewing || failure) return;
@@ -236,7 +250,13 @@ export function useTour(enabled: boolean) {
   }
 
   return {
-    stage, image, scene, target, zoom, setZoom, loading, failure, setFailure, fullscreen,
+    stage, image, scene, target, zoom, setZoom, loading, failure, fullscreen,
+    avifSrcSet: preferWebp ? undefined : cameraAvifSource(scene.view, settings.saveData),
+    onImageFailure: () => {
+      if (!preferWebp && image.current?.currentSrc.endsWith('.avif')) setPreferWebp(true);
+      else setFailure(true);
+    },
+    onImageReady: () => setFailure(false),
     visit, toggleFullscreen, exitFullscreen, notice, finishTransition, viewing,
     anticipateStart: () => {
       if (following && !settings.saveData && !loading) preload(following, 'low', false);

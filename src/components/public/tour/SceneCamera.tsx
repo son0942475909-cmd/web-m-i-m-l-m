@@ -6,6 +6,7 @@ type Props = {
   view: TourView;
   zoom: number;
   saveData: boolean;
+  avifSrcSet?: string;
   onZoom: (zoom: number) => void;
   onFailure: () => void;
   onReady: () => void;
@@ -14,17 +15,20 @@ type Props = {
 const clamp = (v: number) => Math.max(0, Math.min(v, 100));
 type Point = { x: number; y: number };
 
-export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, onReady }: Props) {
+export function SceneCamera({ image, view, saveData, avifSrcSet, zoom, onZoom, onFailure, onReady }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef({ distance: 0, zoom: 1 });
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const [point, setPoint] = useState({ x: view.focus, y: view.focusY ?? 50 });
+  const source = cameraSource(view, saveData, zoom > 1);
   const scale = (view.scale ?? 1) * zoom;
 
   useEffect(() => {
-    if (zoom === 1) setPoint({ x: view.focus, y: view.focusY ?? 50 });
+    if (zoom !== 1) return;
+    const y = view.focusY ?? 50;
+    setPoint((point) => point.x === view.focus && point.y === y ? point : { x: view.focus, y });
   }, [zoom, view]);
 
   // Allow trackpad pinch (ctrlKey) or wheel zoom while already zoomed, without hijacking normal page scroll.
@@ -109,18 +113,21 @@ export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, on
         }
       }}
     >
-      <img
-        ref={image}
-        {...cameraSource(view, saveData, zoom > 1)}
-        width={2000}
-        height={Math.round(2000 / view.aspect)}
-        alt={view.visual === 'anh-chup' ? view.alt : view.alt + ' (minh họa)'}
-        style={{ objectPosition: position, transformOrigin: position, transform: `scale(${scale})` }}
-        fetchPriority="high"
-        draggable={false}
-        onLoad={onReady}
-        onError={onFailure}
-      />
+      <picture>
+        {avifSrcSet && <source type="image/avif" srcSet={avifSrcSet} sizes={source.sizes} />}
+        <img
+          ref={image}
+          {...source}
+          width={2000}
+          height={Math.round(2000 / view.aspect)}
+          alt={view.visual === 'anh-chup' ? view.alt : view.alt + ' (minh họa)'}
+          style={{ objectPosition: position, transformOrigin: position, transform: `scale(${scale})` }}
+          fetchPriority="high"
+          draggable={false}
+          onLoad={onReady}
+          onError={onFailure}
+        />
+      </picture>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {imagetools} from 'vite-imagetools';
-import {cameraSource, views} from './src/components/public/tour/itinerary.ts';
+import {cameraAvifSource, cameraSource, views} from './src/components/public/tour/itinerary.ts';
 
 const rootDir = import.meta.dirname;
 
@@ -24,7 +24,7 @@ export default defineConfig(() => {
             attrs: {
               async: true,
               src: '/first-view.js',
-              'data-srcset': first.srcSet!,
+              'data-srcset': cameraAvifSource(views[0], false)!,
               'data-sizes': first.sizes!,
             },
           }];

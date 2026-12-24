@@ -217,6 +217,13 @@ interface SpringTownContextValue {
 
 const SpringTownContext = createContext<SpringTownContextValue | null>(null);
 
+// Public pages do not need to render again for auth readiness, CRM or workspace-only updates.
+type PublicSiteValue = Pick<SpringTownContextValue,
+  'siteConfig' | 'news' | 'units' | 'activeRole' | 'navigate' | 'selectedInterestPrefill' |
+  'setSelectedInterestPrefill' | 'submitPublicLead'
+>;
+const PublicSiteContext = createContext<PublicSiteValue | null>(null);
+
 function resolveInitialRoute(): { view: AppView; tab: AdminTab; partnerTab: PartnerTab } {
   return resolveRouteFromLocation(window.location.pathname, window.location.hash);
 }
@@ -2444,7 +2451,21 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     ],
   );
 
-  return <SpringTownContext.Provider value={value}>{children}</SpringTownContext.Provider>;
+  const publicSite = useMemo<PublicSiteValue>(() => ({
+    siteConfig, news, units, activeRole, navigate, selectedInterestPrefill, setSelectedInterestPrefill, submitPublicLead,
+  }), [siteConfig, news, units, activeRole, navigate, selectedInterestPrefill, submitPublicLead]);
+
+  return (
+    <SpringTownContext.Provider value={value}>
+      <PublicSiteContext.Provider value={publicSite}>{children}</PublicSiteContext.Provider>
+    </SpringTownContext.Provider>
+  );
+}
+
+export function usePublicSite() {
+  const ctx = useContext(PublicSiteContext);
+  if (!ctx) throw new Error('usePublicSite must be used inside SpringTownProvider');
+  return ctx;
 }
 
 export function useSpringTown() {

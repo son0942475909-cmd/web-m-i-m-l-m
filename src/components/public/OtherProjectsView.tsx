@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -10,6 +10,8 @@ import {
   PhoneCall,
   RotateCcw,
   Search,
+  SlidersHorizontal,
+  ChevronDown,
   UserRound,
   X,
 } from 'lucide-react';
@@ -25,7 +27,7 @@ import {
   type ProjectStatus,
   type ProjectType,
 } from '../../data/partnerProjects';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 import { getRoleLabel, resolvePortalViewForRole } from '../../utils/realEstateLogic';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
 import { ProjectDialog } from './ProjectDialog';
@@ -64,9 +66,11 @@ function getCleanHotline(raw: string): { display: string; digits: string } {
   return { display, digits };
 }
 
-export function OtherProjectsView() {
-  const { siteConfig, navigate, activeRole } = useSpringTown();
+export const OtherProjectsView = memo(function OtherProjectsView() {
+  const { siteConfig, navigate, activeRole } = usePublicSite();
 
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<ProjectRegion | 'Tất cả'>('Tất cả');
   const [province, setProvince] = useState<string>('Tất cả');
@@ -91,6 +95,7 @@ export function OtherProjectsView() {
     [sortedAll, query, region, province, type, status, developerGroup],
   );
 
+  const advancedCount = [province, type, status, developerGroup].filter((value) => value !== 'Tất cả').length;
   const hasActiveFilters =
     query.trim().length > 0 ||
     region !== 'Tất cả' ||
@@ -250,9 +255,9 @@ export function OtherProjectsView() {
         </dialog>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-10 py-10 lg:py-14 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-5 sm:px-6 lg:px-10 py-6 lg:py-14 space-y-4 lg:space-y-8">
         {/* Heading + Back Link */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 md:gap-4">
           <div className="space-y-2.5">
             <button
               type="button"
@@ -262,19 +267,17 @@ export function OtherProjectsView() {
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Quay lại trang Vinhomes Mỹ Lâm
             </button>
-            <h1 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1]">
+            <h1 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] text-balance leading-[1.1]">
               Danh mục dự án phân phối
             </h1>
             <p className="text-sm text-[#45544E] max-w-2xl">
-              Tổng hợp <span className="font-mono-tabular font-semibold">{PARTNER_PROJECTS.length}</span>{' '}
-              dự án trên cả 3 miền. Tra cứu theo khu vực, tỉnh/thành, loại hình, tình trạng hoặc tìm
-              không dấu (ví dụ: <span className="font-mono-tabular">my lam</span>,{' '}
-              <span className="font-mono-tabular">ocean park</span>).
+              Tìm theo tên hoặc địa điểm, có thể nhập không dấu.
             </p>
           </div>
 
           <div
-            className="text-xs font-medium text-[#52605A] bg-white border border-[#DFD7CC] rounded-xl px-4 py-2.5 self-start md:self-auto"
+            className="text-xs font-medium text-[#52605A] md:bg-white md:border md:border-[#DFD7CC] md:rounded-xl md:px-4 md:py-2.5 self-start md:self-auto md:shrink-0"
+            role="status"
             data-testid="other-projects-count"
           >
             Hiển thị{' '}
@@ -287,8 +290,8 @@ export function OtherProjectsView() {
 
         {/* Multi-Facet Search & Filter Bar */}
         <section
-          aria-label="Bộ lọc 46 dự án"
-          className="bg-white border border-[#DFD7CC] rounded-2xl p-5 space-y-4"
+          aria-label="Lọc danh mục dự án"
+          className="ml-catalog-filter bg-white border border-[#DFD7CC] rounded-2xl p-3 sm:p-5 space-y-3"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             <div className="lg:col-span-5 relative">
@@ -297,35 +300,58 @@ export function OtherProjectsView() {
                 aria-hidden="true"
               />
               <input
-                type="text"
+                type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Tìm kiếm dự án không dấu"
-                placeholder="Tìm dự án (gõ không dấu: my lam, ocean park, da nang...)"
+                placeholder="Tên dự án hoặc địa điểm"
                 className="w-full h-11 pl-10 pr-3.5 text-sm bg-[#F9F6F2] border border-[#DBD3C8] rounded-xl focus:outline-none focus:border-[#1B4332]"
               />
             </div>
 
-            <div className="lg:col-span-7 flex flex-wrap items-center gap-2">
+            <div className="ml-regions lg:col-span-7 grid grid-cols-4 sm:flex items-center gap-1 sm:gap-2" role="group" aria-label="Khu vực">
               {REGIONS.map((item) => (
                 <button
                   key={item}
                   type="button"
+                  aria-pressed={region === item}
                   onClick={() => setRegion(item)}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-0.5 sm:px-3.5 min-h-11 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
                     region === item
                       ? 'text-white'
                       : 'bg-[#F4EFEA] text-[#33413B] hover:bg-[#EAE2D9]'
                   }`}
                   style={region === item ? { backgroundColor: 'var(--accent-primary)' } : undefined}
                 >
-                  {item === 'Tất cả' ? 'Tất cả khu vực' : item}
+                  {item}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-[#EEE8E0]">
+          <div className="flex items-center justify-between gap-3 border-t border-[#e6ece5] pt-2 lg:hidden">
+            <button
+              className="flex items-center gap-2 min-h-11 text-sm font-semibold text-[#0c4333]"
+              type="button"
+              ref={filtersButton}
+              aria-expanded={filtersOpen}
+              aria-controls="project-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              Bộ lọc nâng cao{advancedCount > 0 && ` (${advancedCount})`}
+              <ChevronDown size={16} aria-hidden="true" className={filtersOpen ? 'rotate-180' : ''} />
+            </button>
+            {hasActiveFilters && (
+              <button type="button" className="min-h-11 text-xs font-semibold text-[#805c29]" onClick={handleClearFilters}>
+                Xóa lọc
+              </button>
+            )}
+          </div>
+          <div
+            id="project-filters"
+            className={`${filtersOpen ? 'grid' : 'hidden'} lg:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 lg:pt-3 lg:border-t border-[#EEE8E0]`}
+          >
             <div>
               <label htmlFor="proj-province" className="block text-[11px] font-semibold text-[#52605A] mb-1">
                 Tỉnh / Thành phố
@@ -399,7 +425,7 @@ export function OtherProjectsView() {
               </select>
             </div>
 
-            <div className="flex items-end">
+            <div className="hidden lg:flex items-end">
               <button
                 type="button"
                 onClick={handleClearFilters}
@@ -410,6 +436,16 @@ export function OtherProjectsView() {
                 Xóa bộ lọc
               </button>
             </div>
+            <button
+              type="button"
+              className="lg:hidden bg-[#113d33] text-sm text-white min-h-11 rounded-xl sm:col-span-2"
+              onClick={() => {
+                setFiltersOpen(false);
+                filtersButton.current?.focus();
+              }}
+            >
+              Xem kết quả ({filteredProjects.length})
+            </button>
           </div>
         </section>
 
@@ -682,4 +718,4 @@ export function OtherProjectsView() {
       </div>
     </div>
   );
-}
+});

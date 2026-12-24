@@ -35,6 +35,7 @@
 .tour-pan { cursor: grab; user-select: none; touch-action: pan-y pinch-zoom; }
 .ml-tour[data-zoom="true"] .tour-pan { touch-action: none; }
 .tour-pan:active { cursor: grabbing; }
+.tour-pan picture { display: block; width: 100%; height: 100%; }
 .tour-pan img, .tour-fade img {
   width: 100%;
   height: 100%;

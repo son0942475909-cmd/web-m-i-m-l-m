@@ -19,6 +19,7 @@
   if (!('imageSrcset' in link)) return;
   link.rel = 'preload';
   link.as = 'image';
+  link.type = 'image/avif';
   link.fetchPriority = 'high';
   link.imageSizes = document.currentScript.dataset.sizes;
   link.imageSrcset = document.currentScript.dataset.srcset;

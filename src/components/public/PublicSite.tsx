@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ArrowUp, MessageCircle, PhoneCall } from 'lucide-react';
 import type { SiteSectionKey, SubdivisionId } from '../../types/realEstate';
 import {
@@ -6,7 +6,7 @@ import {
   getVisibleOrderedSections,
   resolvePortalViewForRole,
 } from '../../utils/realEstateLogic';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 import { ProjectHeader, ProjectWordmark, projectLinks } from './ProjectHeader';
 import './project.css';
 import { HeroSection, HeadlineMetrics } from './HeroSection';
@@ -15,10 +15,9 @@ import { SubdivisionsProductsSection } from './SubdivisionsProductsSection';
 import { MyLamInfoSections } from './MyLamInfoSections';
 import { GalleryNewsContactSection } from './GalleryNewsContactSection';
 
-export function PublicSite() {
-  const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = useSpringTown();
+export const PublicSite = memo(function PublicSite() {
+  const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = usePublicSite();
   const [inventoryZone, setInventoryZone] = useState<SubdivisionId | 'ALL'>('ALL');
-  const [showBackToTop, setShowBackToTop] = useState(false);
 
   // A shared section URL can arrive before React has mounted its fragment target.
   // Align it after fonts settle, unless the visitor has already started navigating.
@@ -42,13 +41,6 @@ export function PublicSite() {
       cancelAnimationFrame(frame);
       events.forEach((event) => window.removeEventListener(event, cancel));
     };
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => setShowBackToTop(window.scrollY > 650);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const visibleSections = useMemo(() => getVisibleOrderedSections(siteConfig).filter(
@@ -242,17 +234,7 @@ export function PublicSite() {
         aria-label="Liên hệ nhanh"
         data-testid="floating-contact-actions"
       >
-        {showBackToTop && (
-          <button
-            type="button"
-            aria-label="Lên đầu trang"
-            title="Lên đầu trang"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
-            className="hidden sm:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#12201C]/90 text-[#F4D598] border border-white/15 shadow-md hover:bg-[#12201C] transition-colors cursor-pointer"
-          >
-            <ArrowUp className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
+        <BackToTop />
         {showContact && (
           <a
             href="#dang-ky"
@@ -282,5 +264,29 @@ export function PublicSite() {
         </a>
       </div>
     </div>
+  );
+});
+
+function BackToTop() {
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 650);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  if (!showBackToTop) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Lên đầu trang"
+      title="Lên đầu trang"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
+      className="hidden sm:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#12201C]/90 text-[#F4D598] border border-white/15 shadow-md hover:bg-[#12201C] transition-colors cursor-pointer"
+    >
+      <ArrowUp className="w-4 h-4" aria-hidden="true" />
+    </button>
   );
 }

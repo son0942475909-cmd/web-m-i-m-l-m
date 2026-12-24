@@ -10,7 +10,7 @@ import {
   readLeadSubmissionTimestamps,
   recordLeadSubmissionTimestamp,
 } from '../../utils/clientSecurity';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 import { ProjectDialog } from './ProjectDialog';
 import { FinancialEstimatorCard } from './FinancialEstimatorCard';
 
@@ -53,7 +53,7 @@ export function GalleryNewsContactSection({
     selectedInterestPrefill,
     setSelectedInterestPrefill,
     submitPublicLead,
-  } = useSpringTown();
+  } = usePublicSite();
 
   const [galleryFilter, setGalleryFilter] = useState<'Tất cả' | GalleryPhoto['category']>('Tất cả');
   const [showAllPhotos, setShowAllPhotos] = useState(false);

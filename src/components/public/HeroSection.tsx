@@ -4,7 +4,7 @@ import { HEADLINE_METRICS } from '../../data/projectData';
 import type { SubdivisionId, UnitStatus, UnitType } from '../../types/realEstate';
 import { filterUnits } from '../../utils/realEstateLogic';
 import { ProjectTour } from './tour/ProjectTour';
-import { useSpringTown } from '../../services/store';
+import { usePublicSite } from '../../services/store';
 
 interface HeroSectionProps {
   showZones: boolean;
@@ -20,7 +20,7 @@ export function HeroSection({
   showUnitSearch,
   onSelectUnitForInquiry,
 }: HeroSectionProps) {
-  const { units } = useSpringTown();
+  const { units } = usePublicSite();
   const [subdivision, setSubdivision] = useState<SubdivisionId | 'ALL'>('ALL');
   const [unitType, setUnitType] = useState<UnitType | 'ALL'>('ALL');
   const [status, setStatus] = useState<UnitStatus | 'ALL'>('Còn hàng');

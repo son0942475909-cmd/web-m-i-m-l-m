@@ -25,7 +25,8 @@ const number = (n: number) => String(n).padStart(2, '0');
 export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquiry }: ProjectTourProps) {
   const {
     stage, image, scene, target, finishTransition, viewing, openViewer, closeViewer,
-    zoom, setZoom, loading, failure, setFailure, fullscreen, visit, toggleFullscreen,
+    zoom, setZoom, loading, failure, fullscreen, visit, toggleFullscreen,
+    avifSrcSet, onImageFailure, onImageReady,
     exitFullscreen, notice, settings, setSettings, playing, togglePlay, retryView, pause, anticipateStart,
   } = useTour(showAmenities);
   const { view, previous, reverse, origin } = scene;
@@ -92,8 +93,9 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
           zoom={zoom}
           saveData={settings.saveData}
           onZoom={setZoom}
-          onFailure={() => setFailure(true)}
-          onReady={() => setFailure(false)}
+          avifSrcSet={avifSrcSet}
+          onFailure={onImageFailure}
+          onReady={onImageReady}
         />
         {previous && (
           <div className="tour-fade" style={{ transformOrigin: origin }}>
