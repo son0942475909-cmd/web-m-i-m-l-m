@@ -215,22 +215,35 @@ export const HeroSection = React.memo(function HeroSection({
 });
 
 export function HeadlineMetrics() {
+  const metricNotes = [
+    'Đô thị nghỉ dưỡng khoáng nóng',
+    'Hạng mục thể thao trọng điểm',
+    'Quy mô dân số theo quy hoạch',
+    'Lộ trình hoàn thiện hạ tầng',
+  ];
   return (
     <section
       aria-label="4 con số nổi bật của Vinhomes Mỹ Lâm"
-      className="ml-metrics border-y border-[#E2E7E4]"
+      className="ml-metrics border-y border-[#D5E2DB]"
     >
-      <div className="max-w-7xl mx-auto px-6 lg:px-10 py-8 lg:py-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-6 lg:px-10 py-8 lg:py-11">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-8">
           {HEADLINE_METRICS.map((item, idx) => (
             <div
               key={item.label}
-              className={idx > 0 ? 'lg:border-l lg:border-[#E6EBE8] lg:pl-8' : ''}
+              className={`flex flex-col justify-between ${
+                idx > 0 ? 'lg:border-l lg:border-[#C7D9CF] lg:pl-8' : ''
+              }`}
             >
-              <p className="font-display text-3xl lg:text-[2.6rem] font-semibold tracking-tight text-[#12201C] tabular-nums leading-none">
+              <p className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-tight text-[#0C2925] tabular-nums leading-none">
                 {item.value}
               </p>
-              <p className="text-sm text-[#52605A] mt-2">{item.label}</p>
+              <div className="mt-2.5 space-y-0.5">
+                <p className="text-sm font-semibold text-[#17221E]">{item.label}</p>
+                <p className="text-xs text-[#52605A] leading-snug hidden sm:block">
+                  {metricNotes[idx]}
+                </p>
+              </div>
             </div>
           ))}
         </div>

@@ -236,7 +236,7 @@ export const PublicSite = memo(function PublicSite() {
       {/* Mobile contact bar and desktop shortcuts */}
       <div
         role="region"
-        className="ml-contact fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-2 bg-white border-t border-[#DFD7CC] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent"
+        className="ml-contact fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-2 bg-white/95 backdrop-blur-md border-t border-[#DFD7CC] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none"
         aria-label="Liên hệ nhanh"
         data-testid="floating-contact-actions"
       >
@@ -244,7 +244,7 @@ export const PublicSite = memo(function PublicSite() {
         {showContact && (
           <a
             href="#dang-ky"
-            className="sm:hidden flex-1 text-center py-3 rounded-full bg-[#F4D598] text-[#0C2925] font-semibold text-sm"
+            className="sm:hidden flex-1 text-center py-3 rounded-full bg-[#F4D598] text-[#0C2925] font-semibold text-sm shadow-sm active:scale-[0.98] transition-transform"
           >
             Nhận tư vấn
           </a>
@@ -254,7 +254,7 @@ export const PublicSite = memo(function PublicSite() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Chat Zalo ${hotlineDisplay}`}
-          className="h-11 px-3.5 rounded-full bg-white border border-[#D4A373] text-[#1B4332] shadow-md hover:bg-[#F9F6F2] inline-flex items-center gap-2 text-xs font-bold transition-colors"
+          className="h-11 px-4 rounded-full bg-white border border-[#D4A373] text-[#1B4332] shadow-[var(--shadow-floating)] hover:bg-[#FAF7F2] hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center gap-2 text-xs font-bold transition-all"
         >
           <MessageCircle className="w-4 h-4 text-[#1B4332]" aria-hidden="true" />
           <span>Zalo</span>
@@ -262,7 +262,7 @@ export const PublicSite = memo(function PublicSite() {
         <a
           href={`tel:${hotlineDigits}`}
           aria-label={`Gọi hotline ${hotlineDisplay}`}
-          className="h-11 px-3.5 rounded-full text-white shadow-md inline-flex items-center gap-2 text-xs font-bold transition-opacity hover:opacity-95"
+          className="h-11 px-4 rounded-full text-white shadow-[var(--shadow-floating)] inline-flex items-center gap-2 text-xs font-bold transition-all hover:opacity-95 hover:-translate-y-0.5 active:translate-y-0"
           style={{ backgroundColor: 'var(--accent-primary)' }}
         >
           <PhoneCall className="w-4 h-4 text-[#D4A373]" aria-hidden="true" />
@@ -289,8 +289,11 @@ function BackToTop() {
       type="button"
       aria-label="Lên đầu trang"
       title="Lên đầu trang"
-      onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
-      className="hidden sm:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#12201C]/90 text-[#F4D598] border border-white/15 shadow-md hover:bg-[#12201C] transition-colors cursor-pointer"
+      onClick={() => {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+      }}
+      className="hidden sm:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#0C2925]/92 text-[#F4D598] border border-white/15 shadow-[var(--shadow-floating)] hover:bg-[#0C2925] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
     >
       <ArrowUp className="w-4 h-4" aria-hidden="true" />
     </button>

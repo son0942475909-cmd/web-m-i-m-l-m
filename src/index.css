@@ -79,7 +79,19 @@
   --accent-soft: #EDF4F0;
   --accent-border: #C7D9CF;
   --accent-bronze: #D4A373;
+  --accent-bronze-ink: #805C29;
   --surface-cream: #F4EFEA;
+  --surface-paper: #F8F6EF;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #FAF8F4;
+  --ink-primary: #12201C;
+  --ink-body: #2B3A34;
+  --ink-muted: #52605A;
+  --border-subtle: #E4DFD6;
+  --border-strong: #CFC7BA;
+  --shadow-card: 0 1px 2px rgb(12 41 37 / 4%), 0 6px 20px -8px rgb(12 41 37 / 8%);
+  --shadow-card-hover: 0 4px 12px rgb(12 41 37 / 7%), 0 16px 32px -12px rgb(12 41 37 / 14%);
+  --shadow-floating: 0 10px 30px -8px rgb(12 41 37 / 22%);
 }
 
 [data-accent="forest"] {

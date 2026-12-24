@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { cardSources } from './photoDelivery';
 import { stops, stopLink, viewsAt } from './tour/itinerary';
+import { SmoothImage } from '../shared/SmoothImage';
 import {
   AlertCircle,
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -39,15 +41,17 @@ function AmenityExplorer({ showTour }: { showTour: boolean }) {
   const angleCount = scene ? viewsAt(scene).length : 0;
   const visit = showTour && scene ? stopLink(scene) : undefined;
   const picture = scene && (
-    <img
+    <SmoothImage
+      key={scene.image}
       src={scene.image}
       srcSet={cardSources(scene.image)}
       sizes="(max-width: 760px) 100vw, (max-width: 1330px) 55vw, 720px"
       alt={scene.alt}
+      fallbackLabel={active.name}
       width={2000}
       height={Math.round(2000 / scene.aspect)}
-      loading="lazy"
-      decoding="async"
+      wrapperClassName="absolute inset-0 w-full h-full"
+      className="w-full h-full object-cover"
       style={{ objectPosition: `${scene.focus}% ${scene.focusY ?? 50}%` }}
     />
   );
@@ -86,7 +90,7 @@ function AmenityExplorer({ showTour }: { showTour: boolean }) {
 
           <article id="amenity-details" aria-live="polite" aria-atomic="true">
             {scene && (
-              <figure className="ml-photo">
+              <figure className="ml-photo shadow-[var(--shadow-card)]">
                 {visit ? (
                   <a
                     href={visit}
@@ -101,19 +105,25 @@ function AmenityExplorer({ showTour }: { showTour: boolean }) {
                 </figcaption>
               </figure>
             )}
-            <div className="ml-amenity-facts">
+            <div key={`facts-${active.id}`} className="ml-amenity-facts ml-fade-in">
               <span className="ml-amenity-status" data-open={active.status === 'Đã hoạt động'}>
                 {active.status}
               </span>
               <h3>{active.name}</h3>
               <p>{active.summary}</p>
-              {visit && scene && (
-                <a className="ml-tour-link" href={visit} onClick={jumpToTour}>
-                  Tham quan{angleCount > 1 ? ` · ${angleCount} góc ảnh` : ''}
-                  <span className="sr-only"> tại {scene.title}</span>
-                  <ArrowUpRight size={18} aria-hidden="true" />
+              <div className="col-span-full flex flex-wrap items-center gap-3 pt-1">
+                {visit && scene && (
+                  <a className="ml-tour-link !min-h-[44px]" href={visit} onClick={jumpToTour}>
+                    Tham quan{angleCount > 1 ? ` · ${angleCount} góc ảnh` : ''}
+                    <span className="sr-only"> tại {scene.title}</span>
+                    <ArrowUpRight size={18} aria-hidden="true" />
+                  </a>
+                )}
+                <a href="#phap-ly" className="ml-bridge-link">
+                  Tiếp theo: Pháp lý &amp; tiến độ
+                  <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
                 </a>
-              )}
+              </div>
               <p className="ml-source">{active.sourceNote}</p>
             </div>
           </article>
@@ -143,6 +153,7 @@ export function MyLamInfoSections({
   );
   const [faqQuery, setFaqQuery] = useState('');
   const [faqTopic, setFaqTopic] = useState<FaqTopic>('Tất cả');
+  const [legalNoticeTab, setLegalNoticeTab] = useState<'unannounced' | 'checklist'>('unannounced');
 
   const filteredFaqs = useMemo(
     () => filterMyLamFaqs(MY_LAM_FAQS, { query: faqQuery, topic: faqTopic }),
@@ -176,7 +187,7 @@ export function MyLamInfoSections({
         <section
           id="phap-ly"
           data-testid="section-phap-ly"
-          className="ml-band bg-white border-y border-[#DFD7CC]"
+          className="ml-band bg-white border-y border-[#E4DFD6]"
           aria-labelledby="legal-heading"
         >
           <div className="ml-inner space-y-8 lg:space-y-12">
@@ -202,73 +213,119 @@ export function MyLamInfoSections({
                         {ms.status !== ms.date && <small>{ms.status}</small>}
                         <ChevronDown size={16} aria-hidden="true" />
                       </summary>
-                      <p>{ms.detail}</p>
+                      <p className="ml-fade-in">{ms.detail}</p>
                     </details>
                   </li>
                 ))}
               </ol>
             </div>
 
-            {/* Two Transparency Boxes: Unannounced vs Pre-signing Checklist */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Mobile progressive disclosure switcher to prevent cognitive overload */}
+            <div className="space-y-4">
               <div
-                data-testid="unannounced-box"
-                className="rounded-2xl border border-[#EADBC8] bg-[#FDF8F1] p-6 space-y-4"
+                className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2EFE8] border border-[#E4DFD6]"
+                role="tablist"
+                aria-label="Phân tầng lưu ý pháp lý"
               >
-                <div className="flex items-center gap-2.5">
-                  <AlertCircle className="w-5 h-5 text-[#9A5B13] shrink-0" aria-hidden="true" />
-                  <h3 className="text-base font-bold text-[#12201C]">Thông tin chưa công bố</h3>
-                </div>
-                <p className="text-xs text-[#52605A]">
-                  Tính đến 23/12/2026, chủ đầu tư chưa ban hành văn bản mở bán chính thức cho các
-                  mục sau.
-                </p>
-                <ul className="space-y-2.5 text-sm text-[#2B3A34]">
-                  {MY_LAM_UNANNOUNCED_ITEMS.map((line) => (
-                    <li key={line} className="flex items-start gap-2.5">
-                      <Clock
-                        className="w-4 h-4 text-[#9A5B13] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={legalNoticeTab === 'unannounced'}
+                  onClick={() => setLegalNoticeTab('unannounced')}
+                  className={`min-h-11 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    legalNoticeTab === 'unannounced'
+                      ? 'bg-white text-[#9A5B13] shadow-sm'
+                      : 'text-[#52605A]'
+                  }`}
+                >
+                  Chưa công bố ({MY_LAM_UNANNOUNCED_ITEMS.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={legalNoticeTab === 'checklist'}
+                  onClick={() => setLegalNoticeTab('checklist')}
+                  className={`min-h-11 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    legalNoticeTab === 'checklist'
+                      ? 'bg-white text-[#1B4332] shadow-sm'
+                      : 'text-[#52605A]'
+                  }`}
+                >
+                  Checklist trước ký ({MY_LAM_BUYER_CHECKLIST.length})
+                </button>
               </div>
 
-              <div
-                data-testid="buyer-checklist-box"
-                className="rounded-2xl border border-[#C7D9CF] bg-[#F2F7F4] p-6 space-y-4"
-              >
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="w-5 h-5 text-[#1B4332] shrink-0" aria-hidden="true" />
-                  <h3 className="text-base font-bold text-[#12201C]">
-                    Cần kiểm tra trước khi ký hoặc chuyển tiền
-                  </h3>
+              {/* Two Transparency Boxes: Unannounced vs Pre-signing Checklist */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div
+                  data-testid="unannounced-box"
+                  className={`ml-card rounded-2xl border border-[#EADBC8] bg-[#FDF8F1] p-6 space-y-4 ${
+                    legalNoticeTab === 'unannounced' ? 'block' : 'hidden lg:block'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <AlertCircle className="w-5 h-5 text-[#9A5B13] shrink-0" aria-hidden="true" />
+                    <h3 className="text-base font-bold text-[#12201C]">Thông tin chưa công bố</h3>
+                  </div>
+                  <p className="text-xs text-[#52605A]">
+                    Tính đến 23/12/2026, chủ đầu tư chưa ban hành văn bản mở bán chính thức cho các
+                    mục sau.
+                  </p>
+                  <ul className="space-y-2.5 text-sm text-[#2B3A34]">
+                    {MY_LAM_UNANNOUNCED_ITEMS.map((line) => (
+                      <li key={line} className="flex items-start gap-2.5">
+                        <Clock
+                          className="w-4 h-4 text-[#9A5B13] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="text-xs text-[#52605A]">
-                  Danh sách kiểm tra độc lập giúp khách hàng giảm rủi ro pháp lý khi dự án mở bán.
-                </p>
-                <ul className="space-y-2.5 text-sm text-[#2B3A34]">
-                  {MY_LAM_BUYER_CHECKLIST.map((line) => (
-                    <li key={line} className="flex items-start gap-2.5">
-                      <CheckCircle2
-                        className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
+
+                <div
+                  data-testid="buyer-checklist-box"
+                  className={`ml-card rounded-2xl border border-[#C7D9CF] bg-[#F2F7F4] p-6 space-y-4 ${
+                    legalNoticeTab === 'checklist' ? 'block' : 'hidden lg:block'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <ShieldCheck className="w-5 h-5 text-[#1B4332] shrink-0" aria-hidden="true" />
+                    <h3 className="text-base font-bold text-[#12201C]">
+                      Cần kiểm tra trước khi ký hoặc chuyển tiền
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#52605A]">
+                    Danh sách kiểm tra độc lập giúp khách hàng giảm rủi ro pháp lý khi dự án mở bán.
+                  </p>
+                  <ul className="space-y-2.5 text-sm text-[#2B3A34]">
+                    {MY_LAM_BUYER_CHECKLIST.map((line) => (
+                      <li key={line} className="flex items-start gap-2.5">
+                        <CheckCircle2
+                          className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-[#5E6B64]">
-              <FileCheck2 className="w-4 h-4 text-[#1B4332] shrink-0" aria-hidden="true" />
-              <span>
-                Nguồn đối chiếu: Quyết định 820/QĐ-TTg, 268/QĐ-UBND và thông tin báo chí (cập nhật
-                23/12/2026).
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+              <div className="flex items-center gap-2 text-xs text-[#5E6B64]">
+                <FileCheck2 className="w-4 h-4 text-[#1B4332] shrink-0" aria-hidden="true" />
+                <span>
+                  Nguồn đối chiếu: Quyết định 820/QĐ-TTg, 268/QĐ-UBND và thông tin báo chí (cập nhật
+                  23/12/2026).
+                </span>
+              </div>
+              <a href="#hinh-anh" className="ml-bridge-link">
+                Tiếp theo: Thư viện ảnh thực tế
+                <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+              </a>
             </div>
           </div>
         </section>
@@ -284,8 +341,8 @@ export function MyLamInfoSections({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
             <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-28">
               <div className="space-y-3">
-                <p className="text-xs font-semibold tracking-[0.14em] text-[#8B6234]">
-                  GIẢI ĐÁP THẮC MẮC PHỔ BIẾN
+                <p className="ml-eyebrow !mb-0">
+                  Giải đáp thắc mắc phổ biến
                 </p>
                 <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] text-balance leading-[1.12]">
                   Hỏi đáp về Vinhomes Mỹ Lâm
@@ -389,33 +446,35 @@ export function MyLamInfoSections({
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-[#DFD7CC] bg-white border border-[#DFD7CC] rounded-2xl overflow-hidden">
+                <div className="divide-y divide-[#E4DFD6] bg-white border border-[#E4DFD6] rounded-2xl overflow-hidden shadow-[var(--shadow-card)]">
                   {filteredFaqs.map((faq) => {
                     const originalIndex = MY_LAM_FAQS.findIndex((item) => item.id === faq.id);
                     const isOpen = openFaqIds.includes(faq.id);
                     return (
-                      <div key={faq.id}>
+                      <div key={faq.id} className={isOpen ? 'bg-[#FCFBF9]' : ''}>
                         <button
                           type="button"
                           aria-expanded={isOpen}
                           onClick={() => toggleFaq(faq.id)}
-                          className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FAF7F3] transition-colors cursor-pointer"
+                          className={`w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FAF7F3] transition-colors cursor-pointer ${
+                            isOpen ? 'border-l-[3px] border-l-[#1B4332]' : 'border-l-[3px] border-l-transparent'
+                          }`}
                         >
                           <span className="flex items-start gap-3 text-sm sm:text-[15px] font-semibold text-[#12201C]">
-                            <span className="font-mono-tabular text-xs text-[#8B6234] pt-0.5 shrink-0">
+                            <span className="font-mono-tabular text-xs text-[#805C29] pt-0.5 shrink-0">
                               {String(originalIndex + 1).padStart(2, '0')}.
                             </span>
                             <span>{faq.question}</span>
                           </span>
                           <ChevronDown
-                            className={`w-4 h-4 text-[#52605A] shrink-0 transition-transform ${
+                            className={`w-4 h-4 text-[#52605A] shrink-0 transition-transform duration-200 ${
                               isOpen ? 'rotate-180 text-[#1B4332]' : ''
                             }`}
                             aria-hidden="true"
                           />
                         </button>
                         {isOpen && (
-                          <div className="px-5 sm:px-6 pb-5 pl-12 sm:pl-14 text-sm text-[#45544E] leading-relaxed bg-[#FCFBF9]">
+                          <div className="ml-fade-in px-5 sm:px-6 pb-5 pl-12 sm:pl-14 text-sm text-[#45544E] leading-relaxed">
                             {faq.answer}
                           </div>
                         )}

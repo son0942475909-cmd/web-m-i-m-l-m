@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Compass, PhoneCall, MessageCircle, X } from 'lucide-react';
+import { ArrowDownRight, CheckCircle2, ChevronLeft, ChevronRight, Compass, PhoneCall, MessageCircle, X } from 'lucide-react';
 import { cardSources, thumbnail } from './photoDelivery';
 import { PHOTO_CREDIT_NOTE } from '../../data/myLamPhotos';
 import { GALLERY_CATEGORIES, GALLERY_PHOTOS, type GalleryPhoto } from '../../data/projectData';
@@ -13,6 +13,7 @@ import {
 import { usePublicSite } from '../../services/store';
 import { ProjectDialog } from './ProjectDialog';
 import { FinancialEstimatorCard } from './FinancialEstimatorCard';
+import { SmoothImage } from '../shared/SmoothImage';
 
 const GALLERY_FIRST_COUNT = 8;
 
@@ -233,7 +234,7 @@ export function GalleryNewsContactSection({
         <section id="hinh-anh" className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2.5">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#805C29]">
+              <p className="ml-eyebrow !mb-0">
                 Hình ảnh dự án
               </p>
               <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1]">
@@ -242,7 +243,7 @@ export function GalleryNewsContactSection({
             </div>
 
             <div
-              className="ml-photo-filter flex flex-wrap items-center gap-1 p-1 bg-[#EEF2EF] rounded-lg self-start md:self-auto"
+              className="ml-photo-filter flex flex-wrap items-center gap-1 p-1 bg-[#EEF2EF] rounded-xl border border-[#DCE5DF] self-start md:self-auto"
               role="group"
               aria-label="Lọc thư viện ảnh"
             >
@@ -255,9 +256,9 @@ export function GalleryNewsContactSection({
                     setGalleryFilter(cat);
                     setShowAllPhotos(false);
                   }}
-                  className={`px-3 min-h-10 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3.5 min-h-10 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                     galleryFilter === cat
-                      ? 'bg-white text-[#12201C] shadow-sm'
+                      ? 'bg-white text-[#12201C] shadow-sm font-semibold'
                       : 'text-[#52605A] hover:text-[#12201C]'
                   }`}
                 >
@@ -273,7 +274,7 @@ export function GalleryNewsContactSection({
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxPhoto(photo)}
-                className={`group flex flex-col text-left rounded-2xl overflow-hidden border border-[#E2E7E4] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143] ${
+                className={`ml-card group flex flex-col text-left rounded-2xl overflow-hidden border border-[#E4DFD6] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143] cursor-pointer ${
                   galleryFilter === 'Tất cả' && idx === 0 ? 'col-span-2' : ''
                 }`}
               >
@@ -287,7 +288,7 @@ export function GalleryNewsContactSection({
                           'aspect-[4/3] lg:aspect-auto lg:flex-1'
                   }`}
                 >
-                  <img
+                  <SmoothImage
                     src={photo.src}
                     srcSet={cardSources(photo.src)}
                     sizes={
@@ -296,43 +297,53 @@ export function GalleryNewsContactSection({
                         : '(max-width: 1023px) 50vw, 33vw'
                     }
                     alt={photo.title}
+                    fallbackLabel={photo.title}
                     width={photo.width}
                     height={photo.height}
-                    loading="lazy"
-                    decoding="async"
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    wrapperClassName="absolute inset-0 w-full h-full"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                 </div>
                 <div className="ml-gallery-caption w-full p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#12201C]">{photo.title}</p>
+                    <p className="text-sm font-semibold text-[#12201C] group-hover:text-[#1B4332] transition-colors">
+                      {photo.title}
+                    </p>
                     <p className="text-xs text-[#52605A] mt-0.5">{photo.caption}</p>
                   </div>
-                  <span className="text-xs text-[#805C29] shrink-0">{photo.category}</span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5F1EA] text-[#805C29] shrink-0">
+                    {photo.category}
+                  </span>
                 </div>
               </button>
             ))}
           </div>
-          <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="mt-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <p className="text-xs text-[#52605A] max-w-2xl leading-relaxed">{PHOTO_CREDIT_NOTE}</p>
-            {filteredPhotos.length > GALLERY_FIRST_COUNT && (
-              <button
-                type="button"
-                aria-expanded={showAllPhotos}
-                onClick={() => {
-                  if (showAllPhotos) {
-                    document.getElementById('hinh-anh')?.scrollIntoView({ behavior: 'instant' });
-                  }
-                  setShowAllPhotos((prev) => !prev);
-                }}
-                className="shrink-0 min-h-11 px-5 rounded-full border border-[#1B4332] text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition-colors"
-              >
-                {showAllPhotos
-                  ? 'Thu gọn thư viện'
-                  : `Xem thêm ${filteredPhotos.length - visiblePhotos.length} ảnh`}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {filteredPhotos.length > GALLERY_FIRST_COUNT && (
+                <button
+                  type="button"
+                  aria-expanded={showAllPhotos}
+                  onClick={() => {
+                    if (showAllPhotos) {
+                      document.getElementById('hinh-anh')?.scrollIntoView({ behavior: 'instant' });
+                    }
+                    setShowAllPhotos((prev) => !prev);
+                  }}
+                  className="shrink-0 min-h-11 px-5 rounded-full border border-[#1B4332] text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition-all cursor-pointer"
+                >
+                  {showAllPhotos
+                    ? 'Thu gọn thư viện'
+                    : `Xem thêm ${filteredPhotos.length - visiblePhotos.length} ảnh`}
+                </button>
+              )}
+              <a href="#hoi-dap" className="ml-bridge-link min-h-11">
+                Hỏi đáp thường gặp
+                <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
       )}
@@ -386,20 +397,34 @@ export function GalleryNewsContactSection({
         >
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-y-5 lg:gap-x-16 items-start">
-              <div className="lg:col-span-5 space-y-3 lg:space-y-5">
-                <p className="text-xs font-semibold tracking-[0.14em] text-[#D4A373]">
+              <div className="lg:col-span-5 space-y-4 lg:space-y-5">
+                <p className="ml-eyebrow !text-[#F4D598] !mb-0">
                   Đăng ký tư vấn trực tiếp
                 </p>
                 <h2 className="font-display text-3xl lg:text-5xl font-semibold leading-[1.08] text-balance">
                   Nhận thông tin mở bán chính thức
                 </h2>
-                <p className="text-sm lg:text-base text-white/75 leading-relaxed">
+                <p className="text-sm lg:text-base text-white/80 leading-relaxed">
                   Vinhomes Mỹ Lâm chưa mở bán. Đăng ký để nhận tin về tiến độ, pháp lý hoặc lịch tham quan.
                 </p>
+                <ol className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 pt-1 text-xs text-white/85">
+                  <li className="flex items-start gap-2.5 rounded-xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5">
+                    <span className="font-mono-tabular font-bold text-[#F4D598] shrink-0">01</span>
+                    <span>Chọn nhu cầu hoặc phân khu anh/chị quan tâm</span>
+                  </li>
+                  <li className="flex items-start gap-2.5 rounded-xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5">
+                    <span className="font-mono-tabular font-bold text-[#F4D598] shrink-0">02</span>
+                    <span>Nhận bản tổng hợp quy hoạch, pháp lý &amp; cập nhật mở bán</span>
+                  </li>
+                  <li className="flex items-start gap-2.5 rounded-xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5">
+                    <span className="font-mono-tabular font-bold text-[#F4D598] shrink-0">03</span>
+                    <span>Hỗ trợ đặt lịch tham quan thực tế suối khoáng Mỹ Lâm</span>
+                  </li>
+                </ol>
               </div>
 
               <div id="tu-van" ref={contactRef} tabIndex={-1} className="lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
-                <div className="bg-white text-[#17221E] rounded-2xl p-6 sm:p-8">
+                <div className="bg-white text-[#17221E] rounded-2xl p-6 sm:p-8 shadow-2xl border border-white/20">
                   {submittedLeadName ? (
                     <div
                       className="py-8 text-center space-y-4"

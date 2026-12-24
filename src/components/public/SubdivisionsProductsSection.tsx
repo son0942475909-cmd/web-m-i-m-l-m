@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Info } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Info } from 'lucide-react';
 import { SUBDIVISIONS } from '../../data/projectData';
 import { MY_LAM_SOURCE_SUMMARY } from '../../data/myLamFacts';
 import type { SubdivisionId } from '../../types/realEstate';
 import { filterUnits } from '../../utils/realEstateLogic';
 import { usePublicSite } from '../../services/store';
+import { SmoothImage } from '../shared/SmoothImage';
 
 interface SubdivisionsProductsSectionProps {
   showSubdivisions: boolean;
@@ -56,17 +57,19 @@ function SubdivisionExplorer({
 
         <article className="ml-zone-detail" id="zone-details" aria-live="polite" aria-atomic="true">
           <figure className="ml-photo">
-            <img
+            <SmoothImage
+              key={zone.id}
               src={zone.image}
               alt={`Phối cảnh minh họa ${zone.name}`}
+              fallbackLabel={`Phối cảnh ${zone.name}`}
               width={1200}
               height={896}
-              loading="lazy"
-              decoding="async"
+              wrapperClassName="absolute inset-0 w-full h-full"
+              className="w-full h-full object-cover"
             />
-            <figcaption>Phối cảnh minh họa</figcaption>
+            <figcaption>Phối cảnh minh họa · {zone.area}</figcaption>
           </figure>
-          <div className="ml-zone-copy">
+          <div key={`copy-${zone.id}`} className="ml-zone-copy ml-fade-in">
             <p className="ml-eyebrow">{zone.positionLabel}</p>
             <h3>{zone.highlight}</h3>
             <p>{zone.description}</p>
@@ -74,21 +77,27 @@ function SubdivisionExplorer({
               <a
                 href="#san-pham"
                 onClick={() => setSelectedSubdivision(zone.id)}
-                className="underline underline-offset-4"
+                className="underline underline-offset-4 text-[#F4D598] hover:text-white transition-colors"
               >
                 Xem bảng hàng mẫu · {available.length} căn mẫu
               </a>
             )}
-            {onSelectInterest && (
-              <button
-                type="button"
-                onClick={() => onSelectInterest(`${zone.name} (${zone.area})`)}
-                className="ml-zone-inquire"
-              >
-                Nhận tin mở bán khu {zone.id}
-                <ArrowUpRight aria-hidden="true" size={18} />
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {onSelectInterest && (
+                <button
+                  type="button"
+                  onClick={() => onSelectInterest(`${zone.name} (${zone.area})`)}
+                  className="ml-zone-inquire !mt-0"
+                >
+                  Nhận tin mở bán khu {zone.id}
+                  <ArrowUpRight aria-hidden="true" size={18} />
+                </button>
+              )}
+              <a href="#tien-ich" className="ml-bridge-link ml-bridge-link--dark min-h-[46px]">
+                Xem 8 tiện ích
+                <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </article>
       </div>

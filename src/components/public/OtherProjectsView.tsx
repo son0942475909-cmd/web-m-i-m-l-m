@@ -256,17 +256,23 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-5 sm:px-6 lg:px-10 py-6 lg:py-14 space-y-4 lg:space-y-8">
-        {/* Heading + Back Link */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 md:gap-4">
+        {/* Breadcrumbs + Heading */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 md:gap-4">
           <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={() => navigate('public')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B4332] hover:underline cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              Quay lại trang Vinhomes Mỹ Lâm
-            </button>
+            <nav aria-label="Đường dẫn trang" className="flex flex-wrap items-center gap-2 text-xs text-[#52605A]">
+              <button
+                type="button"
+                onClick={() => navigate('public')}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1B4332] hover:underline underline-offset-4 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                Vinhomes Mỹ Lâm
+              </button>
+              <span aria-hidden="true" className="text-[#9AA8A1]">/</span>
+              <span aria-current="page" className="font-medium text-[#52605A]">
+                Danh mục dự án phân phối
+              </span>
+            </nav>
             <h1 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] text-balance leading-[1.1]">
               Danh mục dự án phân phối
             </h1>
@@ -276,7 +282,7 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
           </div>
 
           <div
-            className="text-xs font-medium text-[#52605A] md:bg-white md:border md:border-[#DFD7CC] md:rounded-xl md:px-4 md:py-2.5 self-start md:self-auto md:shrink-0"
+            className="text-xs font-medium text-[#52605A] md:bg-white md:border md:border-[#DFD7CC] md:rounded-xl md:px-4 md:py-2.5 md:shadow-xs self-start md:self-auto md:shrink-0"
             role="status"
             data-testid="other-projects-count"
           >
@@ -449,6 +455,80 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
           </div>
         </section>
 
+        {/* Active Filter Chips for quick one-tap removal */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2" aria-label="Bộ lọc đang áp dụng">
+            <span className="text-xs font-medium text-[#52605A]">Đang lọc:</span>
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D4DCD7] text-xs font-medium text-[#17221E] hover:border-[#1B4332] cursor-pointer"
+              >
+                Từ khóa: “{query.trim()}”
+                <X className="w-3 h-3 text-[#52605A]" aria-hidden="true" />
+              </button>
+            )}
+            {region !== 'Tất cả' && (
+              <button
+                type="button"
+                onClick={() => setRegion('Tất cả')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EDF4F0] border border-[#C7D9CF] text-xs font-semibold text-[#1B4332] hover:bg-[#E0ECE5] cursor-pointer"
+              >
+                {region}
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            )}
+            {province !== 'Tất cả' && (
+              <button
+                type="button"
+                onClick={() => setProvince('Tất cả')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D4DCD7] text-xs font-medium text-[#17221E] hover:border-[#1B4332] cursor-pointer"
+              >
+                {province}
+                <X className="w-3 h-3 text-[#52605A]" aria-hidden="true" />
+              </button>
+            )}
+            {type !== 'Tất cả' && (
+              <button
+                type="button"
+                onClick={() => setType('Tất cả')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D4DCD7] text-xs font-medium text-[#17221E] hover:border-[#1B4332] cursor-pointer"
+              >
+                {type}
+                <X className="w-3 h-3 text-[#52605A]" aria-hidden="true" />
+              </button>
+            )}
+            {status !== 'Tất cả' && (
+              <button
+                type="button"
+                onClick={() => setStatus('Tất cả')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D4DCD7] text-xs font-medium text-[#17221E] hover:border-[#1B4332] cursor-pointer"
+              >
+                {status}
+                <X className="w-3 h-3 text-[#52605A]" aria-hidden="true" />
+              </button>
+            )}
+            {developerGroup !== 'Tất cả' && (
+              <button
+                type="button"
+                onClick={() => setDeveloperGroup('Tất cả')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#D4DCD7] text-xs font-medium text-[#17221E] hover:border-[#1B4332] cursor-pointer"
+              >
+                {developerGroup}
+                <X className="w-3 h-3 text-[#52605A]" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="text-xs font-semibold text-[#805C29] hover:underline underline-offset-4 ml-1 cursor-pointer"
+            >
+              Xóa tất cả
+            </button>
+          </div>
+        )}
+
         {/* Project Cards Grid */}
         {filteredProjects.length === 0 ? (
           <div className="bg-white border border-[#DFD7CC] rounded-2xl p-10 text-center space-y-3">
@@ -476,7 +556,7 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
             {filteredProjects.map((project) => (
               <article
                 key={project.id}
-                className="bg-white border border-[#DFD7CC] hover:border-[#1B4332] rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors"
+                className="ml-card bg-white border border-[#E4DFD6] hover:border-[#1B4332] rounded-2xl p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">

@@ -231,8 +231,18 @@ export function ProjectHeader({
               </a>
             )}
             {links.map((link) => (
-              <a href={link.href} key={link.key} onClick={close}>
-                {link.title}
+              <a
+                href={link.href}
+                key={link.key}
+                aria-current={!atTop && activeAnchor === link.href ? 'location' : undefined}
+                onClick={close}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {!atTop && activeAnchor === link.href && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1B4332]" aria-hidden="true" />
+                  )}
+                  {link.title}
+                </span>
                 <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             ))}
