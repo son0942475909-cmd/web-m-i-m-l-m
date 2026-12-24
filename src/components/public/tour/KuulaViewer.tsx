@@ -1,39 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, RotateCcw, Route, ScanLine, X } from 'lucide-react';
 import { useModalBehavior } from '../../../hooks/useModalBehavior';
+import { flycams, flycamUrl, KUULA_SCENES, stops, type Stop } from './itinerary';
 
-export function KuulaButton({
-  compact = false,
-  onOpen,
-}: {
-  compact?: boolean;
-  onOpen: () => void;
-}) {
+export function KuulaButton({ onOpen }: { onOpen: () => void }) {
   return (
-    <button
-      className={compact ? 'tour-360' : 'tour-action'}
-      type="button"
-      aria-haspopup="dialog"
-      aria-label="Vào tour 360°"
-      onClick={onOpen}
-    >
-      <ScanLine size={20} aria-hidden="true" />
-      {compact ? '360°' : 'Vào tour 360°'}
-      {!compact && <ArrowUpRight size={19} aria-hidden="true" />}
+    <button className="tour-action" type="button" aria-haspopup="dialog" onClick={onOpen}>
+      <ScanLine size={19} aria-hidden="true" /> Tour 360°
     </button>
   );
 }
 
 interface KuulaViewerProps {
-  url: string;
+  stop: Stop;
   onClose: () => void;
-  onExplore?: () => void;
+  onExplore?: (stop: Stop) => void;
 }
 
-// All launch buttons share a single frame, mounted only on an explicit visit.
-export function KuulaViewer({ url, onClose, onExplore }: KuulaViewerProps) {
+function Panorama({ id }: { id: NonNullable<Stop['kuula']> }) {
+  const [status, setStatus] = useState<'loading' | 'slow' | 'loaded'>('loading');
+  useEffect(() => {
+    if (status !== 'loading') return;
+    const timer = window.setTimeout(() => setStatus('slow'), 9000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+  return (
+    <>
+      {status !== 'loaded' && (
+        <p className="tour-loading" role="status">
+          {status === 'loading' ? 'Đang mở tour 360°…' : 'Tải chậm? Thử tải lại hoặc mở trên Kuula.'}
+        </p>
+      )}
+      <iframe
+        onLoad={() => setStatus('loaded')}
+        onError={() => setStatus('slow')}
+        src={flycamUrl(id)}
+        title={'Flycam 360° Mỹ Lâm · ' + flycams.find((cam) => cam.id === id)?.label}
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    </>
+  );
+}
+
+// Cross-origin navigation belongs to Kuula. Buttons select the starting panorama.
+export function KuulaViewer({ stop, onClose, onExplore }: KuulaViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [loading, setLoading] = useState(true);
+  const [id, setId] = useState(stop.kuula ?? KUULA_SCENES.hills);
+  const destination = flycams.find((cam) => cam.id === id)!.destination;
+  const point = stops.find((item) => item.id === destination)!;
   const [restart, setRestart] = useState(0);
   const close = () => dialog.current?.close();
   useModalBehavior(true, close);
@@ -42,58 +57,41 @@ export function KuulaViewer({ url, onClose, onExplore }: KuulaViewerProps) {
   }, []);
 
   return (
-    <dialog
-      ref={dialog}
-      aria-label="Tour 360° Vinhomes Mỹ Lâm"
-      className="tour-viewer"
-      onClose={onClose}
-    >
+    <dialog ref={dialog} aria-label="Tour 360° Vinhomes Mỹ Lâm" className="tour-viewer" onClose={onClose}>
       <div className="tour-viewer-bar">
         <button type="button" aria-label="Đóng tour 360°" onClick={close}>
           <X aria-hidden="true" size={20} /> <span>Đóng</span>
         </button>
         <strong>Mỹ Lâm · 360°</strong>
-        <button
-          type="button"
-          className="tour-restart"
-          onClick={() => {
-            // Kuula owns the camera. A fresh frame opens the original scene and orientation.
-            setLoading(true);
-            setRestart((version) => version + 1);
-          }}
-        >
-          <RotateCcw size={16} aria-hidden="true" /> Về điểm đầu
+        <button type="button" onClick={() => setRestart((version) => version + 1)}>
+          <RotateCcw size={16} aria-hidden="true" /> Tải lại
         </button>
         {onExplore && (
-          <button
-            type="button"
-            className="tour-explore"
-            aria-label="Chọn lối đi đến các tiện ích"
-            onClick={() => {
-              close();
-              onExplore();
-            }}
-          >
-            <Route size={16} aria-hidden="true" /> Tiện ích
+          <button type="button" title={'Tiếp tục bằng ảnh · ' + point.title}
+            onClick={() => { close(); onExplore(point); }}>
+            <Route size={16} aria-hidden="true" /> {point.label}
           </button>
         )}
-        <a href={url} aria-label="Mở trên Kuula" target="_blank" rel="noopener noreferrer">
+        <a href={flycamUrl(id)} target="_blank" rel="noopener noreferrer">
           <span>Mở trên </span>Kuula <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      {loading && (
-        <p className="tour-loading" role="status">
-          Đang mở tour 360°…
-        </p>
-      )}
-      <iframe
-        key={restart}
-        onLoad={() => setLoading(false)}
-        src={url}
-        title="Vinhomes Mỹ Lâm · Tham quan 360° trên Kuula"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-      />
+      <Panorama key={id + restart} id={id} />
+      <div className="tour-flycams" role="group" aria-label="Chọn điểm xuất phát cho flycam 360°">
+        {flycams.map((cam) => (
+          <button
+            key={cam.id}
+            type="button"
+            aria-pressed={id === cam.id}
+            onClick={() => {
+              setId(cam.id);
+              setRestart((version) => version + 1);
+            }}
+          >
+            {cam.label}
+          </button>
+        ))}
+      </div>
     </dialog>
   );
 }

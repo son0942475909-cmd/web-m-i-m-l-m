@@ -1,84 +1,52 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Compass,
-  Expand,
-  MapPin,
-  Minimize,
-  Plus,
-  Route,
-  X,
-  ZoomIn,
-  ZoomOut,
+  ArrowDown, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ChevronsUp,
+  Compass, Expand, Footprints, MapPin, MapPinned, Minimize, Pause, Play, Route, Settings2,
+  Video, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { HEADLINE_METRICS, SUBDIVISIONS } from '../../../data/projectData';
-import { useModalBehavior } from '../../../hooks/useModalBehavior';
+import { photoSrcSet } from '../../../data/myLamPhotos';
 import { KuulaButton, KuulaViewer } from './KuulaViewer';
 import { SceneCamera } from './SceneCamera';
-import { photoSrcSet } from '../../../data/myLamPhotos';
-import {
-  breadcrumbs,
-  destinations,
-  gate,
-  kuulaUrl,
-  overview,
-  stops,
-  visualNote,
-  type Stop,
-} from './itinerary';
+import { TourPanel, type Panel } from './TourPanel';
+import { breadcrumbs, destinations, gate, mainViews, mediaLinks, overview, stops, switchRoute, viewsAt, visualNote, walkViews } from './itinerary';
 import { useTour } from './useTour';
 import './tour.css';
 
 interface ProjectTourProps {
   showAmenities: boolean;
   showZones: boolean;
-  /** Có ô "Tìm căn mẫu" ngay bên dưới hay không (tắt khi chưa mở bán). */
   showUnitSearch: boolean;
   onInquiry?: (interest: string) => void;
 }
 
+const number = (n: number) => String(n).padStart(2, '0');
+
 export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquiry }: ProjectTourProps) {
   const {
-    stage,
-    image,
-    scene,
-    finishTransition,
-    viewing,
-    openViewer,
-    closeViewer,
-    zoom,
-    setZoom,
-    loading,
-    failure,
-    setFailure,
-    fullscreen,
-    visit,
-    toggleFullscreen,
-    exitFullscreen,
-    notice,
+    stage, image, scene, target, finishTransition, viewing, openViewer, closeViewer,
+    zoom, setZoom, loading, failure, setFailure, fullscreen, visit, toggleFullscreen,
+    exitFullscreen, notice, settings, setSettings, playing, togglePlay, retryView, pause,
   } = useTour(showAmenities);
-  const { stop, previous, reverse, origin } = scene;
-  const shift = previous?.image === stop.image;
-  const startView = shift
-    ? ({
-        '--from-position': previous.position,
-        '--from-scale': previous.transform,
-      } as CSSProperties)
-    : undefined;
+  const { view, previous, reverse, origin } = scene;
+  const { stop, walking } = view;
+  const links = mediaLinks(stop, {
+    videoId: import.meta.env.VITE_MY_LAM_VIDEO_ID,
+    gatePanoId: import.meta.env.VITE_MY_LAM_GATE_PANO_ID,
+  });
+  const videoLabel = links.video ? 'Xem video giới thiệu dự án trên YouTube' : 'Tìm video giới thiệu trên YouTube';
   const choices = destinations(stop);
   const path = breadcrumbs(stop);
-  const amenity = stop.amenity;
-  const directory = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
-  useModalBehavior(open, () => directory.current?.close());
-
-  const go = (target: Stop, pin?: HTMLElement) => {
-    directory.current?.close();
-    visit(target, pin);
-  };
+  const angles = viewsAt(stop);
+  const route = walking ? walkViews : mainViews;
+  const index = walking ? route.indexOf(view) : stops.indexOf(stop);
+  const pending = target.walking !== walking ? index
+    : walking ? route.indexOf(target) : stops.indexOf(target.stop);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const zoomed = zoom > 1;
+  const primary = view === angles[0];
+  const next = route[(pending + 1) % route.length];
+  const back = route[(pending + route.length - 1) % route.length];
 
   const inquire = async () => {
     await exitFullscreen();
@@ -95,266 +63,231 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
       data-start={stop === overview}
       data-expanded={fullscreen}
       data-stop={stop.id}
-      data-zoom={zoom}
+      data-view={view.hash}
+      data-zoom={zoomed}
+      data-walk={Boolean(walking)}
+      data-motion={settings.motion}
+      onPointerDownCapture={(e) => {
+        if (!(e.target as Element).closest('.tour-play')) pause();
+      }}
+      onKeyDownCapture={(e) => {
+        if (!(e.target as Element).closest('.tour-play')) pause();
+        if (e.key === 'Escape' && !panel && !viewing) setZoom(1);
+        if (showAmenities && e.target === e.currentTarget && !zoomed) {
+          if (e.key === 'ArrowLeft') visit(back);
+          if (e.key === 'ArrowRight') visit(next);
+        }
+      }}
     >
       <div
         className="tour-frame"
-        key={stop.id}
-        data-reverse={reverse && !shift}
-        data-moving={Boolean(previous) && !shift}
-        data-shift={shift}
-        style={startView}
+        key={view.image}
+        data-reverse={reverse}
+        data-moving={Boolean(previous)}
         onAnimationEnd={finishTransition}
       >
         <SceneCamera
           image={image}
-          stop={stop}
+          view={view}
           zoom={zoom}
+          saveData={settings.saveData}
+          onZoom={setZoom}
           onFailure={() => setFailure(true)}
           onReady={() => setFailure(false)}
         />
-        {previous && !shift && (
+        {previous && (
           <div className="tour-fade" style={{ transformOrigin: origin }}>
-            <img
-              src={previous.image}
-              srcSet={photoSrcSet(previous.image)}
-              sizes="100vw"
-              alt=""
-              style={{
-                objectPosition: previous.position,
-                transformOrigin: previous.position,
-                transform: previous.transform,
-              }}
-            />
+            <img src={previous.image} alt="" style={{
+              objectPosition: previous.position, transformOrigin: previous.position, transform: previous.transform,
+            }} />
           </div>
         )}
       </div>
       <div className="tour-shade" />
-      <p className="sr-only" role="status">
-        {loading ? 'Đang tải cảnh…' : stop.title}
-      </p>
-      {loading && (
-        <span className="tour-loading" aria-hidden="true">
-          Đang tải cảnh…
-        </span>
+      <p className="sr-only" role="status">{loading ? 'Đang tải cảnh…' : view.title}</p>
+      {loading && <span className="tour-loading" aria-hidden="true">Đang tải cảnh…</span>}
+      {retryView && (
+        <p className="tour-notice" role="alert">
+          Chưa tải được ảnh {retryView.title}.{' '}
+          <button type="button" onClick={() => visit(retryView)}>Thử lại</button>
+        </p>
       )}
-      {(failure || notice) && (
+      {!retryView && (failure || notice) && (
         <p className="tour-notice" role="alert">
           {failure ? 'Chưa tải được ảnh. Bạn vẫn có thể chọn điểm tham quan.' : notice}
         </p>
       )}
 
-      {stop !== overview && (
+      {walking && !zoomed && (
+        <button className="tour-exit" type="button" onClick={() => visit(switchRoute(view))}>
+          <ChevronLeft size={17} /> Thoát dạo bộ
+        </button>
+      )}
+      {stop !== overview && !walking && !zoomed && (
         <nav className="tour-path" aria-label="Lối tham quan">
           {path.slice(0, -1).map((item) => (
-            <button key={item.id} type="button" onClick={() => go(item)}>
-              {item.label}
+            <button key={item.id} type="button" onClick={() => visit(item)}>
+              {item.label} <ChevronRight size={13} aria-hidden="true" />
             </button>
           ))}
           <span aria-current="step">{stop.label}</span>
         </nav>
       )}
 
-      {showAmenities && !zoom && choices.length > 0 && (
-        <div
-          key={`pins-${stop.id}`}
-          className="tour-pins"
-          data-count={choices.length}
-          role="group"
-          aria-label="Hướng đi tiếp"
-        >
+      {walking && !zoomed && settings.pins && (
+        <div className="tour-step">
+          <button className="tour-pin" type="button" onClick={(e) => visit(next, e.currentTarget)}>
+            <span className="tour-beacon"><ChevronsUp size={23} /></span>
+            <span className="tour-label">{index === route.length - 1 ? 'Về lối vào' : next.title}</span>
+          </button>
+        </div>
+      )}
+
+      {showAmenities && settings.pins && !zoomed && primary && choices.length > 0 && (
+        <div key={stop.id} className="tour-pins" data-count={choices.length} role="group" aria-label="Hướng đi mô phỏng">
           {choices.map((choice) => (
-            <button
-              key={choice.id}
-              className="tour-pin"
-              type="button"
-              onClick={(event) =>
-                go(choice, event.currentTarget.querySelector('.tour-beacon') ?? undefined)
-              }
-            >
-              <span className="tour-beacon">
-                <Plus size={17} strokeWidth={2} aria-hidden="true" />
-              </span>
+            <button key={choice.id} className="tour-pin" type="button" title={choice.title}
+              onClick={(event) => visit(choice, event.currentTarget)}>
               <span className="tour-label">
+                <img alt="" width={38} height={38} src={choice.image} srcSet={photoSrcSet(choice.image)} sizes="38px" fetchPriority="low" />
                 {choice.label}
-                <ArrowUpRight size={14} aria-hidden="true" />
               </span>
+              <span className="tour-beacon"><ChevronsUp size={23} aria-hidden="true" /></span>
             </button>
           ))}
         </div>
       )}
 
-      {stop === overview ? (
-        <div className="tour-pane tour-intro">
-          <p className="tour-kicker">
-            <MapPin size={14} aria-hidden="true" />
-            Tuyên Quang, Việt Nam
-          </p>
-          <h1>
-            <span>Vinhomes</span> Mỹ Lâm
-          </h1>
-          <p className="tour-subtitle">Đô thị nghỉ dưỡng khoáng nóng</p>
-          <dl>
-            <div>
-              <dt>Quy mô</dt>
-              <dd>{HEADLINE_METRICS[0].value}</dd>
+      {!zoomed && (
+        <div className="tour-content">
+          {stop === overview ? (
+            <div className="tour-pane tour-intro">
+              <p className="tour-kicker"><MapPin size={15} aria-hidden="true" /> Tuyên Quang, Việt Nam</p>
+              <h1><span>Vinhomes</span> Mỹ Lâm</h1>
+              <p className="tour-subtitle">Đô thị nghỉ dưỡng khoáng nóng</p>
+              <dl>
+                <div><dt>Quy mô</dt><dd>{HEADLINE_METRICS[0].value}</dd></div>
+                {showZones && <div><dt>Phân khu</dt><dd>{number(SUBDIVISIONS.length)}</dd></div>}
+                {showAmenities && <div><dt>Tiện ích</dt><dd>{number(stops.filter((item) => item.amenity).length)}</dd></div>}
+              </dl>
+              <div className="tour-actions">
+                {showAmenities ? (
+                  <button type="button" className="tour-walk"
+                    onClick={() => visit(gate, stage.current?.querySelector('.tour-beacon') ?? undefined)}>
+                    Bắt đầu hành trình <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                ) : !fullscreen && (showZones || showUnitSearch) && (
+                  <a className="tour-walk" href={showZones ? '#phan-khu' : '#tim-can'}>
+                    {showZones ? 'Khám phá phân khu' : 'Tìm căn mẫu'} <ArrowDown size={17} />
+                  </a>
+                )}
+                <KuulaButton onOpen={openViewer} />
+              </div>
             </div>
-            {showZones && (
-              <div>
-                <dt>Phân khu</dt>
-                <dd>{String(SUBDIVISIONS.length).padStart(2, '0')}</dd>
-              </div>
-            )}
-            {showAmenities && (
-              <div>
-                <dt>Tiện ích</dt>
-                <dd>{String(stops.filter((item) => item.amenity).length).padStart(2, '0')}</dd>
-              </div>
-            )}
-          </dl>
-          <KuulaButton onOpen={openViewer} />
-          {showAmenities ? (
-            <button
-              type="button"
-              className="tour-walk"
-              onClick={() => go(gate, stage.current?.querySelector('.tour-beacon') ?? undefined)}
-            >
-              Khám phá tiện ích <ArrowRight size={17} aria-hidden="true" />
-            </button>
           ) : (
-            !fullscreen &&
-            (showZones || showUnitSearch) && (
-              <a className="tour-walk" href={showZones ? '#phan-khu' : '#tim-can'}>
-                {showZones ? 'Khám phá phân khu' : 'Tìm căn mẫu'}{' '}
-                <ArrowDown size={18} aria-hidden="true" />
-              </a>
-            )
+            <div className="tour-pane tour-details" key={stop.id}>
+              <p className="tour-kicker"><Compass size={16} aria-hidden="true" />
+                {walking ? 'Dạo bộ qua ảnh · Mô phỏng' : stop.amenity?.status ?? 'Lối đi mô phỏng · Chọn hướng'}
+              </p>
+              <h2>{walking ? view.title : stop.title}</h2>
+              {!walking && stop.amenity && <p className="tour-summary">{stop.amenity.summary}</p>}
+              <div className="tour-actions">
+                <KuulaButton onOpen={openViewer} />
+                {stop === gate && !walking && (
+                  <button type="button" onClick={() => visit(switchRoute(view))}>
+                    <Footprints size={17} /> Dạo bộ qua ảnh
+                  </button>
+                )}
+                {stop.amenity && onInquiry && (
+                  <button type="button" onClick={inquire}>Nhận tư vấn <ArrowUpRight size={16} /></button>
+                )}
+              </div>
+            </div>
           )}
-        </div>
-      ) : (
-        <div className="tour-pane tour-details" key={`details-${stop.id}`}>
-          <p className="tour-kicker">
-            <Compass size={16} aria-hidden="true" />
-            {amenity ? amenity.status : 'Lối đi mô phỏng · Chọn hướng'}
-          </p>
-          <h2>{stop.title}</h2>
-          {amenity && <p className="tour-summary">{amenity.summary}</p>}
-          <div className="tour-detail-actions">
-            <button type="button" onClick={() => go(path[path.length - 2])}>
-              <ArrowLeft size={17} aria-hidden="true" /> Quay lại
-            </button>
-            {amenity && onInquiry && (
-              <button type="button" onClick={inquire}>
-                Nhận tư vấn <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
+          {!walking && angles.length > 1 && (
+            <div className="tour-angles" role="group" aria-label={'Góc ảnh · ' + stop.title}>
+              <p><span>{number(angles.indexOf(view) + 1)} / {number(angles.length)}</span> {primary ? 'Góc chính' : view.title}</p>
+              <div>
+                {angles.map((angle) => (
+                  <button key={angle.hash} type="button" aria-label={angle.title} title={angle.title}
+                    aria-pressed={angle === view} onClick={() => visit(angle)}>
+                    <img alt="" src={angle.image} srcSet={photoSrcSet(angle.image)} sizes="72px" fetchPriority="low" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      <div className="tour-caption">
+        <span>{zoomed ? 'Kéo ảnh để nhìn quanh' : visualNote(stop)}</span>
+        {stop === overview && !fullscreen && showUnitSearch && <a href="#tim-can">Tìm căn mẫu ↓</a>}
+      </div>
       <div className="tour-dock">
-        <div className="tour-note">
-          {stop === overview && !fullscreen && showUnitSearch && (
-            <a href="#tim-can">
-              <ArrowDown size={15} aria-hidden="true" /> Tìm căn mẫu
-            </a>
-          )}
-          <span>
-            {zoom ? 'Kéo ảnh để nhìn quanh' : visualNote(stop)}
-          </span>
-        </div>
-        <div className="tour-controls">
-          {stop !== overview && <KuulaButton compact onOpen={openViewer} />}
-          {showAmenities && (
-            <button
-              type="button"
-              className="tour-index"
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              onClick={() => {
-                directory.current?.showModal();
-                setOpen(true);
-              }}
-            >
-              <Route size={18} aria-hidden="true" /> Hành trình
+        {showAmenities && !zoomed && (
+          <div className="tour-route">
+            <button type="button" className="tour-play" aria-label={playing ? 'Tạm dừng' : 'Tự chạy hành trình'}
+              title={playing ? 'Tạm dừng' : 'Tự chạy hành trình'} onClick={togglePlay}>
+              {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+              {playing && !loading && (
+                <svg key={view.hash} aria-hidden="true" viewBox="0 0 44 44">
+                  <circle cx="22" cy="22" r="20" pathLength="1" style={{ animationDuration: settings.seconds + 's' }} />
+                </svg>
+              )}
             </button>
+            <button type="button" aria-label={'Điểm trước · ' + back.title} title={back.title} onClick={() => visit(back)}>
+              <ChevronLeft size={20} />
+            </button>
+            <button type="button" className="tour-index" aria-label={`Hành trình · Điểm ${index + 1} trên ${route.length}`} aria-haspopup="dialog" onClick={() => setPanel('route')}>
+              {walking ? <Footprints size={17} /> : <Route size={17} />}<span>{walking ? 'Dạo bộ' : 'Hành trình'}</span>
+              <b>{number(index + 1)} <small>/ {number(route.length)}</small></b>
+            </button>
+            <button type="button" aria-label={'Điểm tiếp · ' + next.title} title={next.title} onClick={() => visit(next)}>
+              <ChevronRight size={20} />
+            </button>
+          </div>
+        )}
+        {zoomed && (
+          <label className="tour-scale">
+            <input type="range" aria-label="Độ phóng ảnh" min="1" max="3" step="0.1"
+              value={zoom} onChange={(e) => setZoom(e.target.valueAsNumber)} />
+            {zoom.toFixed(1)}×
+          </label>
+        )}
+        <div className="tour-controls">
+          {!zoomed && (
+            <>
+              <a href={links.video ?? links.youtube} target="_blank" rel="noopener noreferrer"
+                aria-label={videoLabel} title={videoLabel}>
+                <Video size={18} /><span>YouTube <ArrowUpRight size={13} /></span>
+              </a>
+              <button type="button" aria-haspopup="dialog" aria-label="Google Maps và Chế độ xem phố"
+                title="Google Maps và Chế độ xem phố" onClick={() => setPanel('map')}>
+                <MapPinned size={18} /><span>Google Maps</span>
+              </button>
+              <button type="button" aria-label="Cài đặt tham quan" title="Cài đặt tham quan"
+                aria-haspopup="dialog" onClick={() => setPanel('settings')}>
+                <Settings2 size={18} />
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            aria-label={zoom ? 'Thu nhỏ ảnh' : 'Phóng gần ảnh'}
-            aria-pressed={zoom}
-            onClick={() => setZoom(!zoom)}
-          >
-            {zoom ? <ZoomOut aria-hidden="true" /> : <ZoomIn aria-hidden="true" />}
+          <button type="button" aria-label={zoomed ? 'Thu nhỏ ảnh' : 'Phóng gần ảnh'}
+            title={zoomed ? 'Thu nhỏ ảnh' : 'Phóng gần ảnh'} aria-pressed={zoomed} onClick={() => setZoom(zoomed ? 1 : 2)}>
+            {zoomed ? <ZoomOut size={19} /> : <ZoomIn size={19} />}
           </button>
           {document.fullscreenEnabled && (
-            <button
-              type="button"
-              aria-label={fullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              aria-pressed={fullscreen}
-              onClick={toggleFullscreen}
-            >
-              {fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}
+            <button type="button" aria-label={fullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              title={fullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'} aria-pressed={fullscreen} onClick={toggleFullscreen}>
+              {fullscreen ? <Minimize size={18} /> : <Expand size={18} />}
             </button>
           )}
         </div>
       </div>
-
-      {viewing && (
-        <KuulaViewer
-          url={kuulaUrl(stop)}
-          onClose={closeViewer}
-          onExplore={showAmenities ? () => go(gate) : undefined}
-        />
-      )}
-
-      <dialog
-        className="tour-directory"
-        ref={directory}
-        aria-label="Hành trình tham quan"
-        onClose={() => setOpen(false)}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) directory.current?.close();
-        }}
-      >
-        <div>
-          <div className="tour-directory-header">
-            <h2>Hành trình</h2>
-            <button
-              type="button"
-              aria-label="Đóng hành trình"
-              onClick={() => directory.current?.close()}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </div>
-          <p>
-            Chọn điểm đến để xem ảnh. Các lối đi được mô phỏng và không thể hiện vị trí thực tế.
-          </p>
-          {open &&
-            stops.map((item, i) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item)}
-                aria-current={item === stop ? 'step' : undefined}
-              >
-                <span>{String(i + 1).padStart(2, '0')}</span>
-                <img
-                  alt=""
-                  width={64}
-                  height={42}
-                  src={item.image}
-                  srcSet={photoSrcSet(item.image)}
-                  sizes="64px"
-                  style={{ objectPosition: item.focus + '% center' }}
-                />
-                {item.title}
-                <ArrowUpRight size={17} aria-hidden="true" />
-              </button>
-            ))}
-        </div>
-      </dialog>
+      {viewing && <KuulaViewer stop={stop} onClose={closeViewer}
+        onExplore={showAmenities ? visit : undefined} />}
+      {panel && <TourPanel panel={panel} links={links} view={view} showAmenities={showAmenities} settings={settings} onChange={setSettings}
+        onVisit={visit} onClose={() => setPanel(null)} />}
     </section>
   );
 }
