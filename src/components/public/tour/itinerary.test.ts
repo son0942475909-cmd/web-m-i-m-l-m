@@ -7,8 +7,18 @@ import { GALLERY_CATEGORIES, GALLERY_PHOTOS } from '../../../data/projectData';
 import { resolveRouteFromLocation } from '../../../services/routing';
 import {
   breadcrumbs,
+  cameraSource,
   destinations,
   findStop,
+  findView,
+  flycams,
+  flycamUrl,
+  mediaLinks,
+  views,
+  viewsAt,
+  walkViews,
+  sequence,
+  switchRoute,
   kuulaUrl,
   overview,
   stopLink,
@@ -87,4 +97,88 @@ test('Every size of every project photo exists and gallery filters are never emp
     assert.ok(GALLERY_PHOTOS.some((item) => item.category === category), 'Empty filter: ' + category);
   }
   assert.equal(new Set(GALLERY_PHOTOS.map((item) => item.id)).size, GALLERY_PHOTOS.length);
+});
+
+test('Playback covers all project photos once and preserves a shareable route per angle', () => {
+  assert.deepEqual(new Set(views.map((view) => view.image)),
+    new Set(Object.values(MY_LAM_PHOTOS).map((photo) => photo.src)));
+  assert.equal(new Set(views.map((view) => view.image)).size, views.length);
+  assert.deepEqual(stops.flatMap(viewsAt), views);
+  for (const stop of stops) {
+    const angles = viewsAt(stop);
+    assert.equal(angles[0].hash, stopLink(stop));
+    assert.equal(angles[0].image, stop.image);
+    for (const angle of angles) {
+      assert.equal(findView(angle.hash), angle);
+      assert.equal(findStop(angle.hash), stop);
+      assert.equal(resolveRouteFromLocation('/', angle.hash).view, 'public');
+      assert.equal(angle.visual, stop.visual);
+    }
+  }
+  assert.equal(findView('#tham-quan/seiko-onsen/stonePool').image, MY_LAM_PHOTOS.stonePool.src);
+  assert.equal(findView('#tham-quan/vinpearl/stonePool').stop, overview);
+});
+
+test('Only the four project flight starting points appear in the panorama switcher', () => {
+  assert.equal(flycams.length, 4);
+  assert.deepEqual(new Set(flycams.map(({ id }) => flycamUrl(id))), new Set(stops.map(kuulaUrl)));
+});
+
+test('Map and video searches include the destination and province, with area fallback for illustrative stops', () => {
+  for (const stop of stops) {
+    const { maps, directions, youtube } = mediaLinks(stop);
+    const query = new URL(maps).searchParams.get('query');
+    assert.ok(query && query.endsWith('Mỹ Lâm Tuyên Quang'));
+    assert.equal(new URL(maps).origin, 'https://www.google.com');
+    assert.equal(new URL(maps).searchParams.get('api'), '1');
+    assert.equal(new URL(directions).searchParams.get('destination'), query);
+    assert.equal(new URL(youtube).origin, 'https://www.youtube.com');
+    assert.ok(new URL(youtube).searchParams.get('search_query')?.includes(query));
+  }
+  assert.deepEqual(mediaLinks(findStop('#tham-quan/cong-vien')), mediaLinks(overview));
+  assert.deepEqual(mediaLinks(findStop('#tham-quan/cong-vao')), mediaLinks(findStop('#tham-quan/vinpearl')));
+});
+
+test('Walking mode keeps the ground-level photo on entry and exit and has its own playback sequence', () => {
+  assert.equal(walkViews[0].stop.id, 'cong-vao');
+  assert.equal(walkViews.at(-1)?.stop.id, 'j-town');
+  assert.equal(new Set(walkViews.map((view) => view.hash)).size, 7);
+  for (const view of walkViews) {
+    assert.equal(view.visual, 'anh-chup');
+    assert.equal(findView(view.hash), view);
+    assert.equal(sequence(view), walkViews);
+    const regular = switchRoute(view);
+    assert.equal(regular.image, view.image);
+    assert.equal(regular.stop, view.stop);
+    assert.equal(sequence(regular), views);
+    assert.equal(switchRoute(regular), view);
+  }
+  assert.equal(switchRoute(findView('#tham-quan/vinwonders')).image, MY_LAM_PHOTOS.redBridge.src);
+  assert.equal(switchRoute(findView('#tham-quan/san-golf')), walkViews[0]);
+});
+
+test('Optional verified media use fixed YouTube and Maps destinations and retain the searches', () => {
+  const basic = mediaLinks(overview);
+  assert.equal(basic.video, undefined);
+  assert.equal(basic.streetView, undefined);
+  const direct = mediaLinks(overview, { videoId: ' test-id_123 ', gatePanoId: 'abcXYZ_-123' });
+  assert.equal(direct.video, 'https://www.youtube.com/watch?v=test-id_123');
+  assert.equal(direct.streetView, 'https://www.google.com/maps/@?api=1&map_action=pano&pano=abcXYZ_-123');
+  assert.equal(direct.youtube, basic.youtube);
+  assert.equal(direct.maps, basic.maps);
+  assert.deepEqual(mediaLinks(overview, { videoId: 'invalid', gatePanoId: 'id&query=other' }), basic);
+});
+
+test('The camera and preloader use responsive crops, with a small local choice on metered connections', () => {
+  for (const view of [...views, ...walkViews]) {
+    const source = cameraSource(view, false);
+    assert.equal(source.src, view.image);
+    assert.ok(source.sizes?.includes('svh'));
+    assert.ok(source.srcSet?.includes(view.image));
+    const small = cameraSource(view, true);
+    assert.match(small.src, /-800.webp$/);
+    assert.ok(existsSync('.' + small.src));
+    assert.equal(small.srcSet, undefined);
+    assert.deepEqual(cameraSource(view, true, true), small);
+  }
 });

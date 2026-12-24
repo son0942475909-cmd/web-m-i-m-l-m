@@ -1,77 +1,79 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type RefObject,
-} from 'react';
-import { photoSrcSet } from '../../../data/myLamPhotos';
-import type { Stop } from './itinerary';
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { cameraSource, type TourView } from './itinerary';
 
 type Props = {
   image: RefObject<HTMLImageElement | null>;
-  stop: Stop;
-  zoom: boolean;
+  view: TourView;
+  zoom: number;
+  saveData: boolean;
+  onZoom: (zoom: number) => void;
   onFailure: () => void;
   onReady: () => void;
 };
 
-// Move only within the photograph. The extra travel depends on the actual crop
-// on this device, including when the viewport rotates or enters fullscreen.
-export function SceneCamera({ image, stop, zoom, onFailure, onReady }: Props) {
-  const drag = useRef<{ pointer: number; x: number; y: number } | null>(null);
-  const [point, setPoint] = useState({ x: stop.focus, y: stop.focusY ?? 50 });
-  const scale = zoom ? Math.max(1.9, (stop.scale ?? 1) * 1.4) : (stop.scale ?? 1.06);
+const clamp = (v: number) => Math.max(0, Math.min(v, 100));
+type Point = { x: number; y: number };
+
+export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, onReady }: Props) {
+  const pointers = useRef(new Map<number, Point>());
+  const pinch = useRef({ distance: 0, zoom: 1 });
+  const [point, setPoint] = useState({ x: view.focus, y: view.focusY ?? 50 });
+  const scale = (view.scale ?? 1) * zoom;
 
   useEffect(() => {
-    if (!zoom) setPoint({ x: stop.focus, y: stop.focusY ?? 50 });
-  }, [zoom, stop]);
+    if (zoom === 1) setPoint({ x: view.focus, y: view.focusY ?? 50 });
+  }, [zoom, view]);
 
+  // Both the cover crop and the transform pivot follow this normalized position.
+  // The sum of their travel is the surplus width/height of the scaled photo.
   const pan = (dx: number, dy: number) => {
     const img = image.current;
     if (!img?.naturalWidth) return;
     const { clientWidth: w, clientHeight: h, naturalWidth, naturalHeight } = img;
     const cover = Math.max(w / naturalWidth, h / naturalHeight) * scale;
-    const clamp = (v: number) => Math.max(0, Math.min(v, 100));
+    const excessX = naturalWidth * cover - w;
+    const excessY = naturalHeight * cover - h;
     setPoint((p) => ({
-      x: clamp(p.x - (dx * 100) / Math.max(1, naturalWidth * cover - w)),
-      y: clamp(p.y - (dy * 100) / Math.max(1, naturalHeight * cover - h)),
+      x: excessX > 1 ? clamp(p.x - (dx * 100) / excessX) : p.x,
+      y: excessY > 1 ? clamp(p.y - (dy * 100) / excessY) : p.y,
     }));
   };
 
+  function distance() {
+    const [a, b] = pointers.current.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (!e.isPrimary || e.button !== 0) return;
-    drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.button !== 0 || pointers.current.size >= (zoom > 1 ? 2 : 1)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (pointers.current.size === 2) pinch.current = { distance: distance(), zoom };
   }
 
   function move(e: PointerEvent<HTMLDivElement>) {
-    const last = drag.current;
-    if (last?.pointer !== e.pointerId) return;
-    pan(e.clientX - last.x, e.clientY - last.y);
-    last.x = e.clientX;
-    last.y = e.clientY;
+    const last = pointers.current.get(e.pointerId);
+    if (!last) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const ratio = distance() / Math.max(1, pinch.current.distance);
+      onZoom(Math.min(3, Math.max(1, pinch.current.zoom * ratio)));
+    } else {
+      pan(e.clientX - last.x, e.clientY - last.y);
+    }
   }
 
   const position = `${point.x}% ${point.y}%`;
-  const style: CSSProperties = {
-    objectPosition: position,
-    transformOrigin: position,
-    transform: `scale(${scale})`,
-  };
-
   return (
     <div
       role="group"
       className="tour-pan"
       tabIndex={0}
-      aria-label="Kéo ảnh hoặc dùng các phím mũi tên để nhìn quanh"
+      aria-label="Kéo ảnh hoặc dùng các phím mũi tên để nhìn quanh. Nhấn Enter để đổi độ phóng."
       onPointerDown={start}
       onPointerMove={move}
-      onLostPointerCapture={() => {
-        drag.current = null;
-      }}
+      onLostPointerCapture={(e) => pointers.current.delete(e.pointerId)}
+      onDoubleClick={() => onZoom(zoom > 1 ? 1 : 2)}
       onKeyDown={(e) => {
         const offsets: Record<string, [number, number]> = {
           ArrowUp: [0, 45],
@@ -83,16 +85,16 @@ export function SceneCamera({ image, stop, zoom, onFailure, onReady }: Props) {
         if (offset) {
           e.preventDefault();
           pan(...offset);
+        } else if (e.key === 'Enter') {
+          onZoom(zoom > 1 ? 1 : 2);
         }
       }}
     >
       <img
         ref={image}
-        src={stop.image}
-        srcSet={photoSrcSet(stop.image)}
-        sizes="100vw"
-        alt={stop.visual === 'anh-chup' ? stop.alt : stop.alt + ' (minh họa)'}
-        style={style}
+        {...cameraSource(view, saveData, zoom > 1)}
+        alt={view.visual === 'anh-chup' ? view.alt : view.alt + ' (minh họa)'}
+        style={{ objectPosition: position, transformOrigin: position, transform: `scale(${scale})` }}
         fetchPriority="high"
         draggable={false}
         onLoad={onReady}
