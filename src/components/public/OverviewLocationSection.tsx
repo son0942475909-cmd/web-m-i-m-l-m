@@ -6,6 +6,7 @@ import {
   MY_LAM_INVESTMENT_FACTS,
   MY_LAM_ROUTE_DETAILS,
 } from '../../data/myLamFacts';
+import { cardSources, thumbnail } from './photoDelivery';
 import { gate, mediaLinks } from './tour/itinerary';
 
 const HOT_SPRING_ANGLES = [
@@ -42,11 +43,13 @@ const HOT_SPRING_ANGLES = [
 interface OverviewLocationSectionProps {
   showOverview: boolean;
   showLocation: boolean;
+  showTour: boolean;
 }
 
 export function OverviewLocationSection({
   showOverview,
   showLocation,
+  showTour,
 }: OverviewLocationSectionProps) {
   const [activeAngleIdx, setActiveAngleIdx] = useState(0);
   const currentAngle = HOT_SPRING_ANGLES[activeAngleIdx];
@@ -60,7 +63,7 @@ export function OverviewLocationSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-between">
               <div className="space-y-5">
-                <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
+                <p className="text-xs font-semibold tracking-[0.14em] text-[#805C29]">
                   Tổng quan · Đô thị nghỉ dưỡng khoáng nóng
                 </p>
                 <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1] text-balance">
@@ -88,24 +91,24 @@ export function OverviewLocationSection({
 
                 <ul className="space-y-3.5 text-[15px] text-[#2B3A34]">
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs text-[#9C7840] pt-1">01.</span>
+                    <span className="font-mono-tabular text-xs text-[#805C29] pt-1">01.</span>
                     <span>
                       {MY_LAM_INVESTMENT_FACTS.hotSpringDepth} —{' '}
                       {MY_LAM_INVESTMENT_FACTS.hotSpringHistory}
                     </span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs text-[#9C7840] pt-1">02.</span>
+                    <span className="font-mono-tabular text-xs text-[#805C29] pt-1">02.</span>
                     <span>
                       Tổng vốn đầu tư: {MY_LAM_INVESTMENT_FACTS.totalCapitalWithCompensation}
                     </span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs text-[#9C7840] pt-1">03.</span>
+                    <span className="font-mono-tabular text-xs text-[#805C29] pt-1">03.</span>
                     <span>{MY_LAM_INVESTMENT_FACTS.totalCapitalExcludingCompensation}</span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="font-mono-tabular text-xs text-[#9C7840] pt-1">04.</span>
+                    <span className="font-mono-tabular text-xs text-[#805C29] pt-1">04.</span>
                     <span>
                       Hiện chưa mở bán chính thức; Vinpearl, Seiko Onsen, VinWonders, sân golf và
                       phố J-Town đã khai trương ngày 19/12/2026
@@ -120,7 +123,7 @@ export function OverviewLocationSection({
                 <img
                   key={currentAngle.key}
                   src={currentPhoto.src}
-                  srcSet={currentPhoto.srcSet}
+                  srcSet={cardSources(currentPhoto.src)}
                   sizes="(max-width: 1023px) 100vw, 50vw"
                   alt={currentAngle.alt}
                   width={currentPhoto.width}
@@ -141,13 +144,15 @@ export function OverviewLocationSection({
                       {currentAngle.caption}
                     </p>
                   </div>
+                  {showTour && (
                   <a
-                    href={currentAngle.tourHash}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0C2925]/85 hover:bg-[#F4D598] text-white hover:text-[#0C2925] border border-white/25 text-xs font-semibold transition-colors backdrop-blur-sm shrink-0"
-                  >
-                    Mở trong tour
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
+                      href={currentAngle.tourHash}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0C2925]/85 hover:bg-[#F4D598] text-white hover:text-[#0C2925] border border-white/25 text-xs font-semibold transition-colors backdrop-blur-sm shrink-0"
+                    >
+                      Mở trong tour
+                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                )}
                 </div>
               </div>
 
@@ -173,9 +178,7 @@ export function OverviewLocationSection({
                     >
                       <div className="aspect-[16/10] bg-[#192823] overflow-hidden">
                         <img
-                          src={thumb.src}
-                          srcSet={thumb.srcSet}
-                          sizes="160px"
+                          src={thumbnail(thumb.src)}
                           alt=""
                           width={thumb.width}
                           height={thumb.height}
@@ -208,7 +211,7 @@ export function OverviewLocationSection({
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
               <div className="max-w-3xl space-y-3">
-                <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
+                <p className="text-xs font-semibold tracking-[0.14em] text-[#805C29]">
                   Vị trí & hạ tầng kết nối
                 </p>
                 <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1] text-balance">
@@ -221,13 +224,15 @@ export function OverviewLocationSection({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a
-                  href="#tham-quan/di-bo/approachRoad"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1B4332] text-white text-xs font-semibold hover:bg-[#143326] transition-colors"
-                >
-                  <Footprints className="w-3.5 h-3.5 text-[#F4D598]" aria-hidden="true" />
-                  Dạo bộ từ lối vào
-                </a>
+                {showTour && (
+                  <a
+                    href="#tham-quan/di-bo/approachRoad"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1B4332] text-white text-xs font-semibold hover:bg-[#143326] transition-colors"
+                  >
+                    <Footprints className="w-3.5 h-3.5 text-[#F4D598]" aria-hidden="true" />
+                    Dạo bộ từ lối vào
+                  </a>
+                )}
                 <a
                   href={gateLinks.directions}
                   target="_blank"
@@ -245,7 +250,7 @@ export function OverviewLocationSection({
               <div className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-[#192823] min-h-[260px] border border-[#E6EBE8]">
                 <img
                   src={MY_LAM_PHOTOS.approachRoad.src}
-                  srcSet={MY_LAM_PHOTOS.approachRoad.srcSet}
+                  srcSet={cardSources(MY_LAM_PHOTOS.approachRoad.src)}
                   sizes="(max-width: 1023px) 100vw, 40vw"
                   alt="Con đường qua cầu dẫn vào khu nghỉ dưỡng Vinpearl Mỹ Lâm"
                   width={MY_LAM_PHOTOS.approachRoad.width}

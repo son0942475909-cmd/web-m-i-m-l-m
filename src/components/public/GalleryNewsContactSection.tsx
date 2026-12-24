@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Compass, PhoneCall, MessageCircle, X } from 'lucide-react';
+import { cardSources, thumbnail } from './photoDelivery';
 import { PHOTO_CREDIT_NOTE } from '../../data/myLamPhotos';
 import { GALLERY_CATEGORIES, GALLERY_PHOTOS, type GalleryPhoto } from '../../data/projectData';
 import { views as TOUR_VIEWS } from './tour/itinerary';
@@ -10,13 +11,15 @@ import {
   recordLeadSubmissionTimestamp,
 } from '../../utils/clientSecurity';
 import { useSpringTown } from '../../services/store';
-import { useModalBehavior } from '../../hooks/useModalBehavior';
+import { ProjectDialog } from './ProjectDialog';
 import { FinancialEstimatorCard } from './FinancialEstimatorCard';
 
 const GALLERY_FIRST_COUNT = 8;
 
 interface GalleryNewsContactSectionProps {
   showGallery: boolean;
+  showTour?: boolean;
+  canInquire?: boolean;
   showNews: boolean;
   showContact: boolean;
 }
@@ -39,6 +42,8 @@ const QUICK_NEED_PRESETS = [
 
 export function GalleryNewsContactSection({
   showGallery,
+  showTour,
+  canInquire,
   showNews,
   showContact,
 }: GalleryNewsContactSectionProps) {
@@ -53,7 +58,6 @@ export function GalleryNewsContactSection({
   const [galleryFilter, setGalleryFilter] = useState<'Tất cả' | GalleryPhoto['category']>('Tất cả');
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhoto | null>(null);
-  useModalBehavior(lightboxPhoto !== null, () => setLightboxPhoto(null));
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -104,8 +108,11 @@ export function GalleryNewsContactSection({
 
   useEffect(() => {
     if (!lightboxPhoto) return;
+    if (document.activeElement?.closest('[role="tablist"]')) {
+      activeThumbRef.current?.focus({ preventScroll: true });
+    }
     activeThumbRef.current?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: 'auto',
       inline: 'center',
       block: 'nearest',
     });
@@ -132,7 +139,10 @@ export function GalleryNewsContactSection({
     const form = document.getElementById('tu-van') ?? document.getElementById('dang-ky');
     if (form) {
       if (window.location.hash !== '#tu-van') history.pushState(null, '', '#tu-van');
-      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      requestAnimationFrame(() => {
+        form.focus({ preventScroll: true });
+        form.scrollIntoView({ behavior: 'instant', block: 'start' });
+      });
     }
   };
 
@@ -142,7 +152,7 @@ export function GalleryNewsContactSection({
       window.location.hash = hash;
     }
     window.requestAnimationFrame(() => {
-      document.getElementById('tham-quan')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('tham-quan')?.scrollIntoView({ behavior: 'auto', block: 'start' });
     });
   };
 
@@ -209,7 +219,7 @@ export function GalleryNewsContactSection({
         <section id="hinh-anh" className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2.5">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
+              <p className="text-xs font-semibold tracking-[0.14em] text-[#805C29]">
                 Hình ảnh dự án
               </p>
               <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1]">
@@ -231,7 +241,7 @@ export function GalleryNewsContactSection({
                     setGalleryFilter(cat);
                     setShowAllPhotos(false);
                   }}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 min-h-10 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     galleryFilter === cat
                       ? 'bg-white text-[#12201C] shadow-sm'
                       : 'text-[#52605A] hover:text-[#12201C]'
@@ -243,14 +253,14 @@ export function GalleryNewsContactSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="ml-gallery grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-5">
             {visiblePhotos.map((photo, idx) => (
               <button
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxPhoto(photo)}
                 className={`group flex flex-col text-left rounded-2xl overflow-hidden border border-[#E2E7E4] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143] ${
-                  galleryFilter === 'Tất cả' && idx === 0 ? 'lg:col-span-2' : ''
+                  galleryFilter === 'Tất cả' && idx === 0 ? 'col-span-2' : ''
                 }`}
               >
                 <div
@@ -265,11 +275,11 @@ export function GalleryNewsContactSection({
                 >
                   <img
                     src={photo.src}
-                    srcSet={photo.srcSet}
+                    srcSet={cardSources(photo.src)}
                     sizes={
                       galleryFilter === 'Tất cả' && idx === 0
                         ? '(max-width: 1023px) 100vw, 66vw'
-                        : '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw'
+                        : '(max-width: 1023px) 50vw, 33vw'
                     }
                     alt={photo.title}
                     width={photo.width}
@@ -280,12 +290,12 @@ export function GalleryNewsContactSection({
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="w-full p-4 flex items-center justify-between gap-3">
+                <div className="ml-gallery-caption w-full p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#12201C]">{photo.title}</p>
                     <p className="text-xs text-[#52605A] mt-0.5">{photo.caption}</p>
                   </div>
-                  <span className="text-xs text-[#9C7840] shrink-0">{photo.category}</span>
+                  <span className="text-xs text-[#805C29] shrink-0">{photo.category}</span>
                 </div>
               </button>
             ))}
@@ -295,7 +305,13 @@ export function GalleryNewsContactSection({
             {filteredPhotos.length > GALLERY_FIRST_COUNT && (
               <button
                 type="button"
-                onClick={() => setShowAllPhotos((prev) => !prev)}
+                aria-expanded={showAllPhotos}
+                onClick={() => {
+                  if (showAllPhotos) {
+                    document.getElementById('hinh-anh')?.scrollIntoView({ behavior: 'instant' });
+                  }
+                  setShowAllPhotos((prev) => !prev);
+                }}
                 className="shrink-0 min-h-11 px-5 rounded-full border border-[#1B4332] text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition-colors"
               >
                 {showAllPhotos
@@ -316,7 +332,7 @@ export function GalleryNewsContactSection({
         >
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
             <div className="space-y-2 mb-10">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
+              <p className="text-xs font-semibold tracking-[0.14em] text-[#805C29]">
                 Cập nhật thị trường & tiến độ
               </p>
               <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C]">
@@ -352,7 +368,7 @@ export function GalleryNewsContactSection({
       {showContact && (
         <section
           id="dang-ky"
-          className="bg-[#12201C] text-white py-16 lg:py-24"
+          className="bg-[#10362E] text-white py-16 lg:py-24"
         >
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
@@ -589,22 +605,19 @@ export function GalleryNewsContactSection({
 
       {/* Lightbox Modal */}
       {lightboxPhoto && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0A1210]/94 flex items-center justify-center p-3 sm:p-6"
-          role="dialog"
-          aria-modal="true"
+        <ProjectDialog
+          className="bg-[#0A1210]/94 flex items-center justify-center p-3 sm:p-6"
           aria-label={lightboxPhoto.title}
-          onClick={() => setLightboxPhoto(null)}
+          onDismiss={() => setLightboxPhoto(null)}
         >
           <div
             className="max-w-5xl w-full bg-[#12201C] rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col max-h-[92vh]"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/10 text-white shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[11px] text-[#F4D598] font-medium">
                   {lightboxIndex >= 0 && (
-                    <span className="font-mono-tabular" data-testid="lightbox-counter">
+                    <span className="font-mono-tabular" role="status" data-testid="lightbox-counter">
                       {lightboxIndex + 1} / {filteredPhotos.length}
                     </span>
                   )}
@@ -615,7 +628,7 @@ export function GalleryNewsContactSection({
                 <p className="text-xs text-white/70 truncate">{lightboxPhoto.caption}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {matchingTourView && (
+                {showTour && matchingTourView && (
                   <button
                     type="button"
                     data-testid="lightbox-open-tour"
@@ -627,13 +640,15 @@ export function GalleryNewsContactSection({
                     <span className="sm:hidden">Tour</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleInquireFromLightbox(lightboxPhoto)}
-                  className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-[#F4D598]/45 text-xs font-semibold text-[#F4D598] hover:bg-[#F4D598] hover:text-[#12201C] transition-colors cursor-pointer"
-                >
-                  Nhận tư vấn
-                </button>
+                {canInquire && (
+                  <button
+                    type="button"
+                    onClick={() => handleInquireFromLightbox(lightboxPhoto)}
+                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-[#F4D598]/45 text-xs font-semibold text-[#F4D598] hover:bg-[#F4D598] hover:text-[#12201C] transition-colors cursor-pointer"
+                  >
+                    Nhận tư vấn
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label="Đóng ảnh phóng to"
@@ -677,7 +692,9 @@ export function GalleryNewsContactSection({
                 sizes="(max-width: 1024px) 100vw, 1024px"
                 alt={lightboxPhoto.title}
                 referrerPolicy="no-referrer"
-                className="w-full max-h-[60vh] sm:max-h-[66vh] object-contain"
+                width={lightboxPhoto.width}
+                height={lightboxPhoto.height}
+                className="w-full h-auto max-h-[60vh] sm:max-h-[66vh] object-contain"
               />
               {filteredPhotos.length > 1 && (
                 <button
@@ -709,6 +726,7 @@ export function GalleryNewsContactSection({
                         ref={active ? activeThumbRef : null}
                         type="button"
                         role="tab"
+                        tabIndex={active ? 0 : -1}
                         aria-selected={active}
                         aria-label={`Xem ảnh ${index + 1}: ${photo.title}`}
                         onClick={() => setLightboxPhoto(photo)}
@@ -719,9 +737,9 @@ export function GalleryNewsContactSection({
                         }`}
                       >
                         <img
-                          src={photo.src}
-                          srcSet={photo.srcSet}
-                          sizes="80px"
+                          src={thumbnail(photo.src)}
+                          width={80}
+                          height={60}
                           alt=""
                           loading="lazy"
                           decoding="async"
@@ -735,7 +753,7 @@ export function GalleryNewsContactSection({
               </div>
             )}
           </div>
-        </div>
+        </ProjectDialog>
       )}
     </>
   );

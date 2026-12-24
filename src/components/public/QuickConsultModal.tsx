@@ -7,7 +7,7 @@ import {
   readLeadSubmissionTimestamps,
   recordLeadSubmissionTimestamp,
 } from '../../utils/clientSecurity';
-import { useModalBehavior } from '../../hooks/useModalBehavior';
+import { ProjectDialog } from './ProjectDialog';
 
 interface QuickConsultModalProps {
   /** Interest label stored on the lead, e.g. "Dự án Vinhomes Ocean Park (Hà Nội)". */
@@ -45,7 +45,6 @@ export function QuickConsultModal({
   const mountedAtRef = useRef(Date.now());
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  useModalBehavior(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -106,16 +105,13 @@ export function QuickConsultModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[60] bg-[#0D1915]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
+    <ProjectDialog
+      className="bg-[#0D1915]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       aria-labelledby="quick-consult-title"
-      onClick={onClose}
+      onDismiss={onClose}
     >
       <div
         className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-[#DFD7CC] shadow-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
@@ -257,6 +253,6 @@ export function QuickConsultModal({
           </form>
         )}
       </div>
-    </div>
+    </ProjectDialog>
   );
 }

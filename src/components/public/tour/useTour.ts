@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readSettings, settingsKey } from './preferences';
 import { cameraSource, findView, sequence, stopLink, tour360Link, views, type Stop, type TourView } from './itinerary';
 
 interface Scene {
@@ -9,25 +10,6 @@ interface Scene {
 }
 
 const center = '50% 50%';
-const settingsKey = 'my-lam.tour.settings';
-export const durations = [4, 7, 12];
-const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-export const defaults = { motion: true, pins: true, seconds: 7, saveData: Boolean(connection?.saveData) };
-
-function readSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-    return {
-      motion: saved.motion !== false,
-      saveData: typeof saved.saveData === 'boolean' ? saved.saveData : defaults.saveData,
-      pins: saved.pins !== false,
-      seconds: durations.includes(saved.seconds) ? Number(saved.seconds) : defaults.seconds,
-    };
-  } catch {
-    return defaults;
-  }
-}
-
 function preload(view: TourView, priority: 'low' | 'high', saveData: boolean) {
   const source = cameraSource(view, saveData);
   const photo = new Image();
@@ -188,12 +170,12 @@ export function useTour(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled || loading || !following || viewing || failure) return;
-    if (settings.saveData) return;
+    if (settings.saveData || (!playing && scene.view === views[0])) return;
     const timer = window.setTimeout(() => {
       if (stage.current?.dataset.visible === 'true') preload(following, 'low', false);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [enabled, loading, following, viewing, failure, settings.saveData]);
+  }, [enabled, loading, following, viewing, failure, settings.saveData, playing, scene.view]);
 
   useEffect(() => {
     if (!playing || loading) return;
@@ -256,6 +238,9 @@ export function useTour(enabled: boolean) {
   return {
     stage, image, scene, target, zoom, setZoom, loading, failure, setFailure, fullscreen,
     visit, toggleFullscreen, exitFullscreen, notice, finishTransition, viewing,
+    anticipateStart: () => {
+      if (following && !settings.saveData && !loading) preload(following, 'low', false);
+    },
     openViewer: () => setViewing(true),
     closeViewer, settings, setSettings, playing, togglePlay, retryView, pause: () => setPlaying(false),
   };

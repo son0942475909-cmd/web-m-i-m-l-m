@@ -1,30 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  browserPopupRedirectResolver,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
   auth,
-  db,
   googleProvider,
   handleFirestoreError,
   logFirestoreError,
@@ -108,6 +93,9 @@ import {
   type PersistedLocalState,
   type PersistedPublicPrefs,
 } from './localPersistence';
+
+const loadWorkspaceDb = () => import('./workspaceDb');
+type WorkspaceDb = typeof import('./workspaceDb');
 
 export interface ListingMutationPayload {
   category: ListingCategory;
@@ -266,6 +254,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   const demoModeEnabled = useMemo(() => isDemoModeEnabled(), []);
   const [user, setUser] = useState<User | null>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceDb | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [currentProfile, setCurrentProfile] = useState<UserAccountProfile | null>(() => {
@@ -418,9 +407,25 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   // Listen to Firebase Auth state and resolve user profile/role from Firestore
   useEffect(() => {
+    let active = true;
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser && nextUser.emailVerified) {
+        let database: WorkspaceDb;
+        try {
+          database = await loadWorkspaceDb();
+        } catch {
+          if (!active || auth.currentUser !== nextUser) return;
+          setWorkspace(null);
+          setCurrentProfile(null);
+          setIsCloudAdmin(false);
+          setAuthError('Không tải được dữ liệu tài khoản. Vui lòng kiểm tra kết nối và tải lại trang.');
+          setAuthReady(true);
+          return;
+        }
+        if (!active || auth.currentUser !== nextUser) return;
+        setWorkspace(database);
+        const { db, doc, getDoc } = database;
         let adminVerified = false;
         if (nextUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
           adminVerified = true;
@@ -432,10 +437,12 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             adminVerified = false;
           }
         }
+        if (!active || auth.currentUser !== nextUser) return;
         setIsCloudAdmin(adminVerified);
 
         try {
           const userSnap = await getDoc(doc(db, 'users', nextUser.uid));
+          if (!active || auth.currentUser !== nextUser) return;
           if (userSnap.exists()) {
             const data = userSnap.data();
             const resolvedRole: UserRole = adminVerified
@@ -470,6 +477,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             });
           }
         } catch {
+          if (!active || auth.currentUser !== nextUser) return;
           if (adminVerified) {
             setCurrentProfile({
               uid: nextUser.uid,
@@ -486,18 +494,24 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
           }
         }
       } else {
+        setWorkspace(null);
         setIsCloudAdmin(false);
         setCurrentProfile((prev) => (prev?.isDemo ? prev : null));
       }
       setAuthReady(true);
     });
-    return unsub;
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // One-time public read of siteConfig, units, and published news from Firestore
   useEffect(() => {
     let active = true;
     async function loadPublicCloudData() {
+      const { db, collection, doc, getDoc, getDocs, limit, query, where } = await import('./publicDb');
+      if (!active) return;
       try {
         const configSnap = await getDoc(doc(db, 'siteConfig', 'main'));
         if (active && configSnap.exists()) {
@@ -572,7 +586,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       }
     }
 
-    void loadPublicCloudData();
+    void loadPublicCloudData().catch(() => {
+      // The cached public catalogue remains usable when a chunk is unavailable.
+    });
     return () => {
       active = false;
     };
@@ -581,6 +597,8 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
   // Live Customer favorites sync when signed in to Cloud
   useEffect(() => {
     if (!authReady || !user || !user.emailVerified) return;
+    if (!workspace) return;
+    const { db, collection, limit, onSnapshot, query, where } = workspace;
     const unsubFavs = onSnapshot(
       query(collection(db, 'customerFavorites'), where('userId', '==', user.uid), limit(50)),
       (snap) => {
@@ -604,13 +622,15 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       },
     );
     return () => unsubFavs();
-  }, [authReady, user]);
+  }, [workspace, authReady, user]);
 
   // Live Partner referrals sync when signed in as verified Partner
   useEffect(() => {
     if (!authReady || !user || !user.emailVerified || currentProfile?.role !== 'partner' || currentProfile.isDemo) {
       return;
     }
+    if (!workspace) return;
+    const { db, collection, limit, onSnapshot, query, where } = workspace;
     const unsubRefs = onSnapshot(
       query(collection(db, 'partnerReferrals'), where('partnerUid', '==', user.uid), limit(50)),
       (snap) => {
@@ -678,11 +698,12 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       unsubRefs();
       unsubMyListings();
     };
-  }, [authReady, user, currentProfile?.role, currentProfile?.isDemo, currentProfile?.displayName, currentProfile?.agencyName]);
+  }, [workspace, authReady, user, currentProfile?.role, currentProfile?.isDemo, currentProfile?.displayName, currentProfile?.agencyName]);
 
   // Live Admin Cloud Sync (strictly gated on authReady && user && isCloudAdmin)
   useEffect(() => {
-    if (!authReady || !user || !isCloudAdmin) return;
+    if (!authReady || !user || !isCloudAdmin || !workspace) return;
+    const { db, collection, getDocs, limit, onSnapshot, query, where } = workspace;
     let active = true;
 
     // Merge server-side backed-up leads so 0% of public leads are ever lost if client Firestore failed
@@ -960,7 +981,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       unsubAllReferrals();
       unsubAllListings();
     };
-  }, [authReady, user, isCloudAdmin]);
+  }, [workspace, authReady, user, isCloudAdmin]);
 
   const navigate = useCallback((nextView: AppView, tab?: AdminTab) => {
     setView(nextView);
@@ -995,13 +1016,14 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setAuthError(null);
       setAuthNotice(null);
       try {
-        const result = await signInWithPopup(auth, googleProvider);
+        const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
         const signedUser = result.user;
         if (!signedUser.emailVerified) {
           setAuthError('Tài khoản Google chưa xác minh email.');
           return;
         }
 
+        const { db, doc, getDoc, setDoc, serverTimestamp, updateDoc } = await loadWorkspaceDb();
         let adminVerified =
           signedUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
         if (!adminVerified) {
@@ -1273,17 +1295,19 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       };
 
       const [firestoreRes, serverBackupRes] = await Promise.allSettled([
-        setDoc(doc(db, 'leads', leadId), {
-          fullName: newLead.fullName,
-          phone: newLead.phone,
-          source: newLead.source,
-          interest: newLead.interest,
-          status: 'Khách mới',
-          assignee: newLead.assignee,
-          nextFollowUp: newLead.nextFollowUp,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }),
+        loadWorkspaceDb().then(({ db, doc, setDoc, serverTimestamp }) =>
+          setDoc(doc(db, 'leads', leadId), {
+            fullName: newLead.fullName,
+            phone: newLead.phone,
+            source: newLead.source,
+            interest: newLead.interest,
+            status: 'Khách mới',
+            assignee: newLead.assignee,
+            nextFollowUp: newLead.nextFollowUp,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+        ),
         fetch('/api/leads/public', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1339,6 +1363,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         setCustomerFavorites((prev) => prev.filter((f) => f.id !== existingFav.id));
         if (user && user.emailVerified && !currentProfile?.isDemo) {
           try {
+            const { db, doc, deleteDoc } = await loadWorkspaceDb();
             await deleteDoc(doc(db, 'customerFavorites', sanitizeDocId(existingFav.id)));
           } catch {
             // ignore if only local
@@ -1361,6 +1386,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
       if (user && user.emailVerified && !currentProfile?.isDemo) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'customerFavorites', favId), {
             userId: user.uid,
             unitCode: nextFav.unitCode,
@@ -1394,6 +1420,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
       if (user && user.emailVerified && !currentProfile?.isDemo) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'appointments', id), {
             time: nextApt.time,
             customerName: nextApt.customerName,
@@ -1472,6 +1499,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
       if (user && user.emailVerified && !currentProfile?.isDemo && (currentProfile?.role === 'partner' || isCloudAdmin)) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'partnerReferrals', refId), {
             partnerUid: user.uid,
             partnerName: newRef.partnerName,
@@ -1511,6 +1539,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setPartnerReferrals((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'partnerReferrals', sanitizeDocId(id)), {
             status,
             updatedAt: serverTimestamp(),
@@ -1541,6 +1570,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       );
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'users', sanitizeDocId(uid)), {
             role: 'partner',
             requestedRole: 'none',
@@ -1579,6 +1609,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       if (isCloudAdmin) {
         const cleanUid = sanitizeDocId(uid);
         try {
+          const { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'users', cleanUid), {
             role,
             requestedRole: 'none',
@@ -1615,6 +1646,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         const target = units.find((u) => u.id === unitId);
         if (target) {
           try {
+            const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
             await setDoc(doc(db, 'units', sanitizeDocId(unitId)), {
               code: target.code,
               type: target.type,
@@ -1642,6 +1674,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         const target = units.find((u) => u.id === unitId);
         if (target) {
           try {
+            const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
             await setDoc(doc(db, 'units', sanitizeDocId(unitId)), {
               code: target.code,
               type: target.type,
@@ -1686,6 +1719,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setUnits((prev) => [nextUnit, ...prev.filter((u) => u.id !== id)]);
       if (isCloudAdmin) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'units', id), {
             code: nextUnit.code,
             type: nextUnit.type,
@@ -1712,6 +1746,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, ...patch } : l)));
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'leads', sanitizeDocId(leadId)), {
             ...patch,
             updatedAt: serverTimestamp(),
@@ -1745,6 +1780,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       );
       if (isCloudAdmin && user) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'leads', sanitizeDocId(leadId), 'notes', noteId), {
             leadId: sanitizeDocId(leadId),
             timeLabel: newNote.timeLabel,
@@ -1768,6 +1804,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setAppointments((prev) => [next, ...prev]);
       if (isCloudAdmin) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'appointments', id), {
             ...payload,
             createdAt: serverTimestamp(),
@@ -1785,6 +1822,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'appointments', sanitizeDocId(id)), { status });
         } catch {
           // local seed doc
@@ -1801,6 +1839,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setDeals((prev) => [next, ...prev]);
       if (isCloudAdmin) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'deals', id), {
             unitCode: payload.unitCode.toUpperCase(),
             customerName: payload.customerName,
@@ -1822,6 +1861,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, stage, updatedLabel: 'Vừa cập nhật' } : d)));
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'deals', sanitizeDocId(id)), {
             stage,
             updatedAt: serverTimestamp(),
@@ -1839,6 +1879,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setSiteConfig(next);
       if (isCloudAdmin) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'siteConfig', 'main'), {
             domain: next.domain.trim().slice(0, 120),
             seoTitle: next.seoTitle.trim().slice(0, 140),
@@ -1871,6 +1912,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       );
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'news', sanitizeDocId(id)), { published: nextPublished });
         } catch {
           // local seed doc
@@ -1887,6 +1929,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       setNews((prev) => [next, ...prev]);
       if (isCloudAdmin) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'news', id), {
             ...payload,
             createdAt: serverTimestamp(),
@@ -1918,6 +1961,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       );
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'news', sanitizeDocId(id)), patch);
         } catch {
           // local seed doc
@@ -1932,6 +1976,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       return 'Vui lòng đăng nhập bằng tài khoản Google quản trị để đồng bộ dữ liệu lên Cloud.';
     }
     try {
+      const { db, doc, serverTimestamp, writeBatch } = await loadWorkspaceDb();
       const batch = writeBatch(db);
       for (const u of units.slice(0, 10)) {
         batch.set(doc(db, 'units', sanitizeDocId(u.id)), {
@@ -2055,6 +2100,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         (isCloudAdmin || currentProfile?.role === 'partner')
       ) {
         try {
+          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'listings', id), {
             category: next.category,
             projectName: next.projectName,
@@ -2158,6 +2204,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         (isCloudAdmin || (currentProfile?.role === 'partner' && target.authorUid === user.uid))
       ) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'listings', sanitizeDocId(id)), {
             category: payload.category,
             projectName: cleanProject,
@@ -2205,6 +2252,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
       if (isCloudAdmin) {
         try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
           await updateDoc(doc(db, 'listings', sanitizeDocId(id)), {
             approvalStatus: decision,
             reviewNote: cleanNote,
@@ -2234,6 +2282,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         (isCloudAdmin || target.authorUid === user.uid)
       ) {
         try {
+          const { db, doc, deleteDoc } = await loadWorkspaceDb();
           await deleteDoc(doc(db, 'listings', sanitizeDocId(id)));
         } catch {
           // Local seed listing

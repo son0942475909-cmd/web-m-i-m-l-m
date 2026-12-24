@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, Check, ChevronRight, Footprints, MapPinned, Navigation, X } from 'lucide-react';
-import { photoSrcSet } from '../../../data/myLamPhotos';
+import { thumbnail } from '../photoDelivery';
 import { useModalBehavior } from '../../../hooks/useModalBehavior';
 import { mainViews, mediaLinks, switchRoute, viewsAt, walkViews, type TourView } from './itinerary';
-import { defaults, durations } from './useTour';
+import { defaults, durations } from './preferences';
 
 const headings = {
   route: 'Hành trình',
@@ -74,8 +74,7 @@ export function TourPanel({ panel, links, view, showAmenities, settings, onChang
                     aria-current={current ? 'step' : undefined}
                   >
                     <span>{String(i + 1).padStart(2, '0')}</span>
-                    <img alt="" width={64} height={44} src={item.image} srcSet={photoSrcSet(item.image)}
-                      sizes="64px" style={{ objectPosition: item.focus + '% center' }} />
+                    <img alt="" width={64} height={44} src={thumbnail(item.image)} style={{ objectPosition: item.focus + '% center' }} />
                     <span>{item.title}{count > 1 && <small>{count} góc ảnh</small>}</span>
                     {current ? <Check size={18} /> : <ChevronRight size={16} />}
                   </button>

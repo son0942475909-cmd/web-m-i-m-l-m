@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vinhomes Mỹ Lâm">
-  <rect width="64" height="64" rx="14" fill="#12201C" />
-  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#D4A373" stroke-width="1.8" stroke-opacity="0.7" />
-  <text x="32" y="39" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" letter-spacing="1.5" fill="#F4EFEA">ML</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mỹ Lâm">
+  <rect width="64" height="64" rx="13" fill="#0c2925"/>
+  <g transform="translate(6 8)" fill="none" stroke="#f4d598" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7">
+    <path d="M5 31V24a21 21 0 1 1 42 0v6M10 25l8-8 12 12M22 21l9-10 16 18"/>
+    <circle cx="20" cy="11" r="3.2" fill="#f4d598" stroke="none"/>
+    <path d="M2 35q12-9 24-2t24-2M8 40q9-6 18-1t18 1M16 44q5-2 11 1t10 0"/>
+  </g>
 </svg>

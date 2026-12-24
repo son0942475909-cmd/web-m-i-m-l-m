@@ -28,6 +28,7 @@ import {
 import { useSpringTown } from '../../services/store';
 import { getRoleLabel, resolvePortalViewForRole } from '../../utils/realEstateLogic';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
+import { ProjectDialog } from './ProjectDialog';
 import { ProjectInsights } from '../shared/ProjectInsights';
 import { ProjectWordmark } from './ProjectHeader';
 import { QuickConsultModal } from './QuickConsultModal';
@@ -117,7 +118,6 @@ export function OtherProjectsView() {
   const closeConsult = useCallback(() => setConsultTarget(null), []);
   const closeMobileMenu = useCallback(() => menuDialogRef.current?.close(), []);
 
-  useModalBehavior(selectedProject !== null && consultTarget === null, closeDetail);
   useModalBehavior(mobileMenuOpen, closeMobileMenu);
 
   const handleRequestConsultation = (project: CatalogProject) => {
@@ -293,7 +293,7 @@ export function OtherProjectsView() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             <div className="lg:col-span-5 relative">
               <Search
-                className="w-4 h-4 text-[#687871] absolute left-3.5 top-1/2 -translate-y-1/2"
+                className="w-4 h-4 text-[#53665D] absolute left-3.5 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -510,16 +510,13 @@ export function OtherProjectsView() {
 
       {/* Project Detail Modal */}
       {selectedProject && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0D1915]/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
+        <ProjectDialog
+          className="bg-[#0D1915]/60 flex items-center justify-center p-4"
           aria-label={`Chi tiết dự án ${selectedProject.name}`}
-          onClick={() => setSelectedProject(null)}
+          onDismiss={closeDetail}
         >
           <div
             className="bg-white border border-[#DFD7CC] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1.5">
@@ -639,7 +636,7 @@ export function OtherProjectsView() {
               </a>
             </div>
           </div>
-        </div>
+        </ProjectDialog>
       )}
 
       <QuickConsultModal
@@ -652,6 +649,7 @@ export function OtherProjectsView() {
 
       {/* Mobile contact bar and desktop shortcuts (unified with main landing page) */}
       <div
+        role="region"
         className="ml-contact fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-2 bg-white border-t border-[#DFD7CC] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent"
         aria-label="Liên hệ nhanh Zalo và điện thoại"
       >

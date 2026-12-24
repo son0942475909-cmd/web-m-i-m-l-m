@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Info } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowUpRight, Info } from 'lucide-react';
 import { SUBDIVISIONS } from '../../data/projectData';
 import { MY_LAM_SOURCE_SUMMARY } from '../../data/myLamFacts';
 import type { SubdivisionId } from '../../types/realEstate';
@@ -12,6 +12,88 @@ interface SubdivisionsProductsSectionProps {
   selectedSubdivision: SubdivisionId | 'ALL';
   setSelectedSubdivision?: (zone: SubdivisionId | 'ALL') => void;
   onSelectInterest?: (label: string) => void;
+}
+
+function SubdivisionExplorer({
+  onSelectInterest,
+  setSelectedSubdivision,
+}: Pick<SubdivisionsProductsSectionProps, 'onSelectInterest' | 'setSelectedSubdivision'>) {
+  const { units } = useSpringTown();
+  const [zone, setZone] = useState(SUBDIVISIONS[0]);
+  const available = units.filter((u) => u.subdivision === zone.id && u.status === 'Còn hàng');
+
+  return (
+    <section id="phan-khu" className="ml-zones ml-band" aria-labelledby="zone-heading">
+      <div className="ml-inner">
+        <div className="ml-band-heading">
+          <div>
+            <p className="ml-eyebrow">Quy hoạch · 540,25 ha</p>
+            <h2 id="zone-heading" className="font-display">Bốn phân khu giữa đồi, rừng và hồ</h2>
+          </div>
+          <p>Chọn phân khu để xem địa thế và phối cảnh. Giá bán và số lượng căn chính thức hiện chưa được công bố.</p>
+        </div>
+        <fieldset className="ml-zone-picker">
+          <legend className="sr-only">Chọn phân khu</legend>
+          {SUBDIVISIONS.map((item) => (
+            <label key={item.id} data-testid={`subdivision-card-${item.id}`}>
+              <input
+                type="radio"
+                className="sr-only"
+                name="subdivision"
+                value={item.id}
+                checked={zone.id === item.id}
+                aria-controls="zone-details"
+                onChange={() => setZone(item)}
+              />
+              <span className="ml-zone-letter"><span className="sr-only">Phân khu </span>{item.id}</span>
+              <span>
+                <strong>{item.name.split(' · ')[1] || item.name}</strong>
+                <small>{item.area}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <article className="ml-zone-detail" id="zone-details" aria-live="polite" aria-atomic="true">
+          <figure className="ml-photo">
+            <img
+              src={zone.image}
+              alt={`Phối cảnh minh họa ${zone.name}`}
+              width={1200}
+              height={896}
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>Phối cảnh minh họa</figcaption>
+          </figure>
+          <div className="ml-zone-copy">
+            <p className="ml-eyebrow">{zone.positionLabel}</p>
+            <h3>{zone.highlight}</h3>
+            <p>{zone.description}</p>
+            {setSelectedSubdivision && (
+              <a
+                href="#san-pham"
+                onClick={() => setSelectedSubdivision(zone.id)}
+                className="underline underline-offset-4"
+              >
+                Xem bảng hàng mẫu · {available.length} căn mẫu
+              </a>
+            )}
+            {onSelectInterest && (
+              <button
+                type="button"
+                onClick={() => onSelectInterest(`${zone.name} (${zone.area})`)}
+                className="ml-zone-inquire"
+              >
+                Nhận tin mở bán khu {zone.id}
+                <ArrowUpRight aria-hidden="true" size={18} />
+              </button>
+            )}
+          </div>
+        </article>
+      </div>
+    </section>
+  );
 }
 
 export function SubdivisionsProductsSection({
@@ -31,123 +113,10 @@ export function SubdivisionsProductsSection({
   return (
     <>
       {showSubdivisions && (
-        <section id="phan-khu" className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-            <div className="space-y-3">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#8B6234]">
-                QUY HOẠCH 540,25 HA THEO DIỆN TÍCH PHÂN KHU
-              </p>
-              <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1]">
-                4 phân khu theo địa thế tự nhiên
-              </h2>
-            </div>
-            <p className="text-sm text-[#52605A] max-w-md">
-              Trang chỉ nêu diện tích từng phân khu đã có nguồn đối chiếu; số lượng căn và cơ cấu
-              chi tiết sẽ cập nhật ngay khi chủ đầu tư công bố mở bán.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-            {SUBDIVISIONS.map((zone) => {
-              const availableCount = units.filter(
-                (u) => u.subdivision === zone.id && u.status === 'Còn hàng',
-              ).length;
-
-              return (
-                <article
-                  key={zone.id}
-                  data-testid={`subdivision-card-${zone.id}`}
-                  className="bg-white border border-[#DFD7CC] rounded-2xl overflow-hidden flex flex-col justify-between"
-                >
-                  {/* Illustrative render — lazy-loaded with fixed aspect ratio to avoid layout shift */}
-                  <div className="relative aspect-[75/56] sm:aspect-[16/9] overflow-hidden bg-[#EFE9E1]">
-                    <img
-                      src={zone.image}
-                      alt={`Phối cảnh minh họa ${zone.name}`}
-                      width={1200}
-                      height={896}
-                      loading="lazy"
-                      decoding="async"
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 hover:scale-[1.03]"
-                    />
-                    <div
-                      className="absolute inset-0 bg-gradient-to-t from-[#0D1915]/55 via-transparent to-transparent pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <span className="absolute left-4 bottom-3 text-[11px] font-medium text-white/90 bg-black/30 backdrop-blur-sm px-2 py-0.5 rounded-md">
-                      Phối cảnh minh họa
-                    </span>
-                  </div>
-                  <div className="px-6 pt-6 pb-5 border-b border-[#EFE9E1] bg-[#FAF7F3] flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div
-                        className="w-12 h-12 rounded-xl text-white font-display text-2xl font-bold flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: 'var(--accent-primary)' }}
-                      >
-                        {zone.id}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold tracking-[0.1em] text-[#8B6234]">
-                          {zone.positionLabel.toUpperCase()}
-                        </p>
-                        <h3 className="font-display text-xl lg:text-2xl font-bold text-[#12201C] leading-tight break-words">
-                          {zone.name}
-                        </h3>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-mono-tabular text-base font-bold text-[#12201C]">
-                        {zone.area}
-                      </p>
-                      <p className="text-[11px] text-[#52605A]">Số căn chưa công bố</p>
-                    </div>
-                  </div>
-
-                  <div className="p-6 flex-1 flex flex-col justify-between gap-5">
-                    <div className="space-y-2.5">
-                      <p className="text-xs font-semibold text-[#1B4332]">{zone.highlight}</p>
-                      <p className="text-sm text-[#45544E] leading-relaxed">{zone.description}</p>
-                    </div>
-
-                    <div className="pt-4 border-t border-[#EEE8E0] flex flex-wrap items-center justify-between gap-3">
-                      {setSelectedSubdivision ? (
-                        <span className="text-xs text-[#52605A]">
-                          Bảng hàng mẫu:{' '}
-                          <strong className="font-mono-tabular text-[#1B4332]">
-                            {availableCount} căn mẫu
-                          </strong>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[#52605A]">Giá và số căn: chưa công bố</span>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-4">
-                        {setSelectedSubdivision && (
-                          <a
-                            href="#san-pham"
-                            onClick={() => setSelectedSubdivision(zone.id)}
-                            className="text-xs font-medium text-[#45544E] hover:text-[#12201C] underline underline-offset-4 whitespace-nowrap"
-                          >
-                            Xem bảng mẫu
-                          </a>
-                        )}
-                        {onSelectInterest && (
-                          <button
-                            type="button"
-                            onClick={() => onSelectInterest(`${zone.name} (${zone.area})`)}
-                            className="text-xs font-semibold text-[#1B4332] hover:opacity-80 whitespace-nowrap cursor-pointer"
-                          >
-                            Nhận tin mở bán →
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
+        <SubdivisionExplorer
+          onSelectInterest={onSelectInterest}
+          setSelectedSubdivision={setSelectedSubdivision}
+        />
       )}
 
       {showProducts && (
@@ -194,7 +163,7 @@ export function SubdivisionsProductsSection({
                   ))}
                 </div>
 
-                <p className="text-[11px] text-[#687871] leading-relaxed">
+                <p className="text-[11px] text-[#53665D] leading-relaxed">
                   {MY_LAM_SOURCE_SUMMARY}
                 </p>
               </div>

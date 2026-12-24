@@ -1,4 +1,4 @@
-import type { SubdivisionId } from '../types/realEstate';
+import type { SubdivisionId } from '../types/realEstate.ts';
 
 export interface MyLamHeadlineStat {
   value: string;
@@ -21,6 +21,7 @@ export type AmenityStatus = 'Đã hoạt động' | 'Chờ xác nhận' | 'Sắp
 export interface MyLamAmenity {
   id: string;
   name: string;
+  shortName: string;
   status: AmenityStatus;
   summary: string;
   sourceNote: string;
@@ -164,6 +165,7 @@ export const MY_LAM_SUBDIVISIONS: MyLamSubdivisionArea[] = [
 export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   {
     id: 'am-1',
+    shortName: 'Vinpearl Resort',
     name: 'Vinpearl Resort Tuyên Quang (235 phòng)',
     status: 'Đã hoạt động',
     summary:
@@ -172,6 +174,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-4',
+    shortName: 'Seiko Onsen',
     name: 'Khu tắm khoáng Vinpearl Seiko Onsen',
     status: 'Đã hoạt động',
     summary:
@@ -180,6 +183,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-2',
+    shortName: 'VinWonders',
     name: 'Công viên giải trí VinWonders Tuyên Quang',
     status: 'Đã hoạt động',
     summary:
@@ -188,6 +192,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-3',
+    shortName: 'Phố J-Town',
     name: 'Phố thương mại J-Town',
     status: 'Đã hoạt động',
     summary:
@@ -196,6 +201,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-6',
+    shortName: 'Vinpearl Golf',
     name: 'Sân golf 18 hố Vinpearl Golf (~109 ha)',
     status: 'Đã hoạt động',
     summary:
@@ -204,6 +210,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-8',
+    shortName: 'Vin New Horizon',
     name: 'Khu dưỡng lão Vin New Horizon',
     status: 'Đã hoạt động',
     summary:
@@ -212,6 +219,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-5',
+    shortName: 'Vinmec',
     name: 'Cơ sở y tế Vinmec Tuyên Quang',
     status: 'Đã hoạt động',
     summary:
@@ -220,6 +228,7 @@ export const MY_LAM_AMENITIES: MyLamAmenity[] = [
   },
   {
     id: 'am-7',
+    shortName: 'Công viên & trường học',
     name: 'Hệ thống công viên, trường học & hạ tầng đô thị',
     status: 'Theo quy hoạch',
     summary:

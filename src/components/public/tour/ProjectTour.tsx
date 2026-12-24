@@ -5,7 +5,7 @@ import {
   Video, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { HEADLINE_METRICS, SUBDIVISIONS } from '../../../data/projectData';
-import { photoSrcSet } from '../../../data/myLamPhotos';
+import { thumbnail } from '../photoDelivery';
 import { KuulaButton, KuulaViewer } from './KuulaViewer';
 import { SceneCamera } from './SceneCamera';
 import { TourPanel, type Panel } from './TourPanel';
@@ -26,7 +26,7 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
   const {
     stage, image, scene, target, finishTransition, viewing, openViewer, closeViewer,
     zoom, setZoom, loading, failure, setFailure, fullscreen, visit, toggleFullscreen,
-    exitFullscreen, notice, settings, setSettings, playing, togglePlay, retryView, pause,
+    exitFullscreen, notice, settings, setSettings, playing, togglePlay, retryView, pause, anticipateStart,
   } = useTour(showAmenities);
   const { view, previous, reverse, origin } = scene;
   const { stop, walking } = view;
@@ -149,7 +149,7 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
             <button key={choice.id} className="tour-pin" type="button" title={choice.title}
               onClick={(event) => visit(choice, event.currentTarget)}>
               <span className="tour-label">
-                <img alt="" width={38} height={38} src={choice.image} srcSet={photoSrcSet(choice.image)} sizes="38px" fetchPriority="low" />
+                <img alt="" width={38} height={38} src={thumbnail(choice.image)} fetchPriority="low" />
                 {choice.label}
               </span>
               <span className="tour-beacon"><ChevronsUp size={23} aria-hidden="true" /></span>
@@ -173,6 +173,7 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
               <div className="tour-actions">
                 {showAmenities ? (
                   <button type="button" className="tour-walk"
+                    onPointerEnter={anticipateStart} onFocus={anticipateStart}
                     onClick={() => visit(gate, stage.current?.querySelector('.tour-beacon') ?? undefined)}>
                     Bắt đầu hành trình <ArrowRight size={18} aria-hidden="true" />
                   </button>
@@ -211,7 +212,7 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
                 {angles.map((angle) => (
                   <button key={angle.hash} type="button" aria-label={angle.title} title={angle.title}
                     aria-pressed={angle === view} onClick={() => visit(angle)}>
-                    <img alt="" src={angle.image} srcSet={photoSrcSet(angle.image)} sizes="72px" fetchPriority="low" />
+                    <img alt="" width={72} height={48} src={thumbnail(angle.image)} fetchPriority="low" />
                   </button>
                 ))}
               </div>
@@ -239,9 +240,10 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, onInquir
             <button type="button" aria-label={'Điểm trước · ' + back.title} title={back.title} onClick={() => visit(back)}>
               <ChevronLeft size={20} />
             </button>
-            <button type="button" className="tour-index" aria-label={`Hành trình · Điểm ${index + 1} trên ${route.length}`} aria-haspopup="dialog" onClick={() => setPanel('route')}>
+            <button type="button" className="tour-index" aria-haspopup="dialog" onClick={() => setPanel('route')}>
               {walking ? <Footprints size={17} /> : <Route size={17} />}<span>{walking ? 'Dạo bộ' : 'Hành trình'}</span>
               <b>{number(index + 1)} <small>/ {number(route.length)}</small></b>
+              <span className="sr-only">Chọn điểm đến</span>
             </button>
             <button type="button" aria-label={'Điểm tiếp · ' + next.title} title={next.title} onClick={() => visit(next)}>
               <ChevronRight size={20} />

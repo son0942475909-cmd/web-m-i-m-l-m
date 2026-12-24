@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {imagetools} from 'vite-imagetools';
+import {cameraSource, views} from './src/components/public/tour/itinerary.ts';
 
 const rootDir = import.meta.dirname;
 
@@ -11,6 +13,23 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      imagetools(),
+      {
+        name: 'early-tour-image',
+        transformIndexHtml() {
+          const first = cameraSource(views[0], false);
+          return [{
+            tag: 'script',
+            injectTo: 'head-prepend',
+            attrs: {
+              async: true,
+              src: '/first-view.js',
+              'data-srcset': first.srcSet!,
+              'data-sizes': first.sizes!,
+            },
+          }];
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." still resolve in production builds.
       {
@@ -30,12 +49,15 @@ export default defineConfig(() => {
       },
     ],
     build: {
-      // vendor-firebase (~577 kB raw / ~173 kB gzip) is an isolated, long-cached
-      // vendor chunk; keep the warning meaningful for application chunks.
-      chunkSizeWarningLimit: 650,
+      // Firebase's realtime SDK only loads on a write or a verified session.
+      chunkSizeWarningLimit: 500,
       rolldownOptions: {
         output: {
           manualChunks(id: string) {
+            if (id.includes('@firebase/firestore/') || id.includes('firebase/firestore/')) {
+              // Keep Lite and realtime independent, and let Vite share their small common helpers.
+              return undefined;
+            }
             if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
               return 'vendor-firebase';
             }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Menu, Phone, UserRound, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Menu, Phone, UserRound, X } from 'lucide-react';
 import type { SiteSectionKey } from '../../types/realEstate';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
 
@@ -64,7 +64,7 @@ export function ProjectWordmark({
         <path d="M2 34q12-9 24-2t24-2M6 38q10-7 20-2t20 1M12 41q7-4 14-1t14 2M20 44l9 1" />
       </svg>
       <span>
-        Vinhomes<small>Mỹ Lâm</small>
+        Vinhomes{' '}<small>Mỹ Lâm</small>
       </span>
     </>
   );
@@ -103,45 +103,38 @@ export function ProjectHeader({
   const [open, setOpen] = useState(false);
   const [atTop, setAtTop] = useState(true);
   const [activeAnchor, setActiveAnchor] = useState<string>('');
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progress = useRef<HTMLSpanElement>(null);
   useModalBehavior(open, () => menu.current?.close());
 
   useEffect(() => {
-    const primaryLinks = links.filter((link) => link.primary);
-    const updateScrollState = () => {
+    const primary = links.filter((link) => link.primary);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
       const y = window.scrollY;
+      const range = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const current = y < 20 ? undefined : primary.find(({ href }) => {
+        const bounds = document.getElementById(href.slice(1))?.getBoundingClientRect();
+        return bounds && bounds.top <= 132 && bounds.bottom > 132;
+      });
       setAtTop(y < 20);
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
-      if (y < 20 || primaryLinks.length === 0) {
-        setActiveAnchor('');
-        return;
-      }
-      const threshold = 132;
-      let current = '';
-      for (const link of primaryLinks) {
-        const el = document.getElementById(link.href.slice(1));
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= threshold) {
-          current = link.href;
-        }
-      }
-      // Clear highlight once scrolled completely past the last primary section
-      const lastLink = primaryLinks[primaryLinks.length - 1];
-      const lastEl = lastLink ? document.getElementById(lastLink.href.slice(1)) : null;
-      if (lastEl && lastEl.getBoundingClientRect().bottom < threshold) {
-        current = '';
-      }
-      setActiveAnchor(current);
+      setActiveAnchor(current?.href ?? '');
+      // Scrolling between two points in one section shouldn't re-render the entire nav.
+      if (progress.current) progress.current.style.transform = `scaleX(${Math.min(1, Math.max(0, y / range))})`;
     };
-
-    updateScrollState();
-    window.addEventListener('scroll', updateScrollState, { passive: true });
-    window.addEventListener('resize', updateScrollState, { passive: true });
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(document.body);
+    schedule();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
     return () => {
-      window.removeEventListener('scroll', updateScrollState);
-      window.removeEventListener('resize', updateScrollState);
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
     };
   }, [links]);
 
@@ -168,6 +161,11 @@ export function ProjectHeader({
           </button>
         </nav>
         <div className="ml-shortcuts">
+          {overlay && atTop && links.some((link) => link.key === 'overview') && (
+            <a className="ml-quick-overview" href="#tong-quan">
+              Tổng quan <ArrowDown size={14} aria-hidden="true" />
+            </a>
+          )}
           <a href={`tel:${digits}`} data-testid="header-hotline" className="ml-hotline">
             <Phone size={16} aria-hidden="true" />
             {hotline}
@@ -206,7 +204,7 @@ export function ProjectHeader({
       <span
         className="ml-progress"
         aria-hidden="true"
-        style={{ transform: `scaleX(${scrollProgress})` }}
+        ref={progress}
       />
 
       <dialog

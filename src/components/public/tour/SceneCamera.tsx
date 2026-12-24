@@ -112,6 +112,8 @@ export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, on
       <img
         ref={image}
         {...cameraSource(view, saveData, zoom > 1)}
+        width={2000}
+        height={Math.round(2000 / view.aspect)}
         alt={view.visual === 'anh-chup' ? view.alt : view.alt + ' (minh họa)'}
         style={{ objectPosition: position, transformOrigin: position, transform: `scale(${scale})` }}
         fetchPriority="high"

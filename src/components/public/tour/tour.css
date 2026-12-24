@@ -159,7 +159,8 @@
   gap: 1.25rem;
   pointer-events: none;
 }
-.tour-pane, .tour-angles { animation: tour-show .36s both; pointer-events: auto; }
+.tour-pane, .tour-angles { pointer-events: auto; }
+.tour-details, .tour-angles { animation: tour-show .36s both; }
 .tour-pane { text-shadow: 0 2px 14px #00161270; }
 .tour-kicker {
   display: flex;
@@ -475,7 +476,7 @@
 }
 @media (max-width: 540px) {
   .tour-dock :is(a,button) { min-width: 40px; font-size: .75rem; }
-  .tour-index span { display: none; }
+  .tour-index span:not(.sr-only) { display: none; }
   .tour-dock .tour-play { min-width: 38px; min-height: 38px; }
   .tour-play > svg:last-child:not(:first-child) { width: 38px; }
 }
@@ -546,7 +547,7 @@
 }
 @media (min-width: 560px) and (max-height: 640px) {
   .ml-project { --header-h: calc(3rem + env(safe-area-inset-top)); }
-  .tour-intro dl, .tour-intro .tour-kicker, .tour-path, .tour-angles p, .tour-index span { display: none; }
+  .tour-intro dl, .tour-intro .tour-kicker, .tour-path, .tour-angles p, .tour-index span:not(.sr-only) { display: none; }
   .tour-intro h1 { margin: .2rem 0; font-size: 3.75rem; }
   .tour-subtitle { font-size: .85rem; margin-bottom: .7rem; }
   .tour-actions :is(button,a) { min-height: 44px; font-size: .8rem; }

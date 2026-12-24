@@ -32,9 +32,7 @@ function RouteFallback() {
       aria-live="polite"
     >
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="w-10 h-10 rounded-xl bg-[#12201C] border border-[#D4A373] text-[#F4EFEA] text-xs font-bold flex items-center justify-center animate-pulse">
-          ML
-        </div>
+        <img src="/favicon.svg" width={48} height={48} alt="" />
         <p className="text-xs font-semibold tracking-[0.12em] text-[#52605A]">
           ĐANG TẢI KHÔNG GIAN VINHOMES MỸ LÂM...
         </p>

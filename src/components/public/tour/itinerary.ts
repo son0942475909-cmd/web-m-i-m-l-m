@@ -1,5 +1,5 @@
-import { MY_LAM_AMENITIES, type MyLamAmenity } from '../../../data/myLamFacts';
-import { MY_LAM_PHOTOS, photoSrcSet, type PhotoKind } from '../../../data/myLamPhotos';
+import { MY_LAM_AMENITIES, type MyLamAmenity } from '../../../data/myLamFacts.ts';
+import { MY_LAM_PHOTOS, photoSrcSet, type PhotoKind } from '../../../data/myLamPhotos.ts';
 
 // These are visit paths, not surveyed coordinates. Keep the hash stable when replacing a render.
 export type StopId =

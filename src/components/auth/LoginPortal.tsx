@@ -9,6 +9,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { MY_LAM_PHOTOS, type MyLamPhoto } from '../../data/myLamPhotos';
+import { ProjectWordmark } from '../public/ProjectHeader';
 import { useSpringTown } from '../../services/store';
 import type { UserRole } from '../../types/realEstate';
 import { getRoleLabel, resolvePortalViewForRole } from '../../utils/realEstateLogic';
@@ -116,29 +117,17 @@ export function LoginPortal() {
 
   return (
     <div className="min-h-screen bg-[#F4EFEA] text-[#17221E] flex flex-col">
-      {/* Clean top bar */}
-      <header className="border-b border-[#E2DDD4] bg-[#F4EFEA]/95 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
+      <header className="ml-login-header">
+        <div className="ml-header-inner bg-[#0C2925] text-white h-20">
+          <ProjectWordmark onClick={() => navigate('public')} />
           <button
             type="button"
             onClick={() => navigate('public')}
-            className="inline-flex items-center gap-2 text-xs font-medium text-[#52605A] hover:text-[#12201C] transition-colors cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 text-xs font-medium hover:text-[#F4D598] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Về trang web dự án
+            Về dự án
           </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('public')}
-            className="text-sm tracking-[0.14em] text-[#12201C] whitespace-nowrap cursor-pointer"
-          >
-            VINHOMES <strong className="font-bold">MỸ LÂM</strong>
-          </button>
-
-          <div className="text-xs text-[#687871] hidden sm:block">
-            Hệ thống tài khoản 3 đối tượng
-          </div>
         </div>
       </header>
 
@@ -200,7 +189,7 @@ export function LoginPortal() {
         >
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9A743B]">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#805C29]">
                 Đăng nhập hệ thống · Vinhomes Mỹ Lâm
               </p>
               <h2 className="font-display text-3xl font-semibold text-[#12201C]">
@@ -342,7 +331,7 @@ export function LoginPortal() {
               <>
                 <div className="relative flex items-center py-1">
                   <div className="flex-1 border-t border-[#E6EBE8]" />
-                  <span className="px-3 text-xs text-[#687871]">
+                  <span className="px-3 text-xs text-[#53665D]">
                     hoặc trải nghiệm nhanh không cần tài khoản
                   </span>
                   <div className="flex-1 border-t border-[#E6EBE8]" />
@@ -378,15 +367,15 @@ export function LoginPortal() {
           <div className="pt-5 border-t border-[#E6EBE8] grid grid-cols-3 gap-3 text-xs">
             <div>
               <p className="font-semibold text-[#12201C]">Khách hàng</p>
-              <p className="text-[#687871] mt-0.5">Lưu căn · Đặt lịch · Theo dõi cọc</p>
+              <p className="text-[#53665D] mt-0.5">Lưu căn · Đặt lịch · Theo dõi cọc</p>
             </div>
             <div>
               <p className="font-semibold text-[#12201C]">Đối tác</p>
-              <p className="text-[#687871] mt-0.5">Giỏ hàng F1 · Giới thiệu khách</p>
+              <p className="text-[#53665D] mt-0.5">Giỏ hàng F1 · Giới thiệu khách</p>
             </div>
             <div>
               <p className="font-semibold text-[#12201C]">Quản trị viên</p>
-              <p className="text-[#687871] mt-0.5">CRM · Bảng hàng · Duyệt quyền</p>
+              <p className="text-[#53665D] mt-0.5">CRM · Bảng hàng · Duyệt quyền</p>
             </div>
           </div>
         </section>
