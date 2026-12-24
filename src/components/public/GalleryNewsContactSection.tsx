@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, PhoneCall, MessageCircle, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Compass, PhoneCall, MessageCircle, X } from 'lucide-react';
 import { PHOTO_CREDIT_NOTE } from '../../data/myLamPhotos';
 import { GALLERY_CATEGORIES, GALLERY_PHOTOS, type GalleryPhoto } from '../../data/projectData';
+import { views as TOUR_VIEWS } from './tour/itinerary';
 import { validateLeadInput } from '../../utils/realEstateLogic';
 import {
   evaluateLeadFormSpam,
@@ -80,6 +81,70 @@ export function GalleryNewsContactSection({
 
   // 8 ảnh đầu (ảnh thứ nhất chiếm 2 ô) vừa đủ 3 hàng; còn lại chỉ hiện khi bấm.
   const visiblePhotos = showAllPhotos ? filteredPhotos : filteredPhotos.slice(0, GALLERY_FIRST_COUNT);
+
+  const lightboxIndex = lightboxPhoto
+    ? filteredPhotos.findIndex((p) => p.id === lightboxPhoto.id)
+    : -1;
+
+  const matchingTourView = lightboxPhoto
+    ? TOUR_VIEWS.find((v) => v.image === lightboxPhoto.src)
+    : undefined;
+
+  const touchStartXRef = useRef<number | null>(null);
+  const activeThumbRef = useRef<HTMLButtonElement | null>(null);
+
+  const stepLightbox = useCallback(
+    (delta: number) => {
+      if (filteredPhotos.length <= 1 || lightboxIndex < 0) return;
+      const nextIndex = (lightboxIndex + delta + filteredPhotos.length) % filteredPhotos.length;
+      setLightboxPhoto(filteredPhotos[nextIndex]);
+    },
+    [filteredPhotos, lightboxIndex],
+  );
+
+  useEffect(() => {
+    if (!lightboxPhoto) return;
+    activeThumbRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [lightboxPhoto]);
+
+  useEffect(() => {
+    if (!lightboxPhoto || filteredPhotos.length <= 1) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepLightbox(1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepLightbox(-1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxPhoto, filteredPhotos.length, stepLightbox]);
+
+  const handleInquireFromLightbox = (photo: GalleryPhoto) => {
+    setLightboxPhoto(null);
+    setSelectedInterestPrefill(`Tư vấn khu vực: ${photo.title}`);
+    const form = document.getElementById('tu-van') ?? document.getElementById('dang-ky');
+    if (form) {
+      if (window.location.hash !== '#tu-van') history.pushState(null, '', '#tu-van');
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleOpenInTour = (hash: string) => {
+    setLightboxPhoto(null);
+    if (window.location.hash !== hash) {
+      window.location.hash = hash;
+    }
+    window.requestAnimationFrame(() => {
+      document.getElementById('tham-quan')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   const publishedNews = news.filter((article) => article.published);
 
@@ -227,13 +292,15 @@ export function GalleryNewsContactSection({
           </div>
           <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <p className="text-xs text-[#52605A] max-w-2xl leading-relaxed">{PHOTO_CREDIT_NOTE}</p>
-            {filteredPhotos.length > visiblePhotos.length && (
+            {filteredPhotos.length > GALLERY_FIRST_COUNT && (
               <button
                 type="button"
-                onClick={() => setShowAllPhotos(true)}
+                onClick={() => setShowAllPhotos((prev) => !prev)}
                 className="shrink-0 min-h-11 px-5 rounded-full border border-[#1B4332] text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition-colors"
               >
-                Xem thêm {filteredPhotos.length - visiblePhotos.length} ảnh
+                {showAllPhotos
+                  ? 'Thu gọn thư viện'
+                  : `Xem thêm ${filteredPhotos.length - visiblePhotos.length} ảnh`}
               </button>
             )}
           </div>
@@ -523,40 +590,150 @@ export function GalleryNewsContactSection({
       {/* Lightbox Modal */}
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A1210]/90 flex items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-50 bg-[#0A1210]/94 flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={lightboxPhoto.title}
           onClick={() => setLightboxPhoto(null)}
         >
           <div
-            className="max-w-5xl w-full bg-[#12201C] rounded-2xl overflow-hidden border border-white/10"
+            className="max-w-5xl w-full bg-[#12201C] rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col max-h-[92vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 text-white">
-              <div>
-                <p className="text-sm font-semibold">{lightboxPhoto.title}</p>
-                <p className="text-xs text-white/65">{lightboxPhoto.caption}</p>
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/10 text-white shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[11px] text-[#F4D598] font-medium">
+                  {lightboxIndex >= 0 && (
+                    <span className="font-mono-tabular" data-testid="lightbox-counter">
+                      {lightboxIndex + 1} / {filteredPhotos.length}
+                    </span>
+                  )}
+                  <span aria-hidden="true">·</span>
+                  <span>{lightboxPhoto.category}</span>
+                </div>
+                <p className="text-sm font-semibold truncate mt-0.5">{lightboxPhoto.title}</p>
+                <p className="text-xs text-white/70 truncate">{lightboxPhoto.caption}</p>
               </div>
-              <button
-                type="button"
-                aria-label="Đóng ảnh phóng to"
-                onClick={() => setLightboxPhoto(null)}
-                className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {matchingTourView && (
+                  <button
+                    type="button"
+                    data-testid="lightbox-open-tour"
+                    onClick={() => handleOpenInTour(matchingTourView.hash)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/15 transition-colors cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-[#F4D598]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Xem trong tour</span>
+                    <span className="sm:hidden">Tour</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleInquireFromLightbox(lightboxPhoto)}
+                  className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-[#F4D598]/45 text-xs font-semibold text-[#F4D598] hover:bg-[#F4D598] hover:text-[#12201C] transition-colors cursor-pointer"
+                >
+                  Nhận tư vấn
+                </button>
+                <button
+                  type="button"
+                  aria-label="Đóng ảnh phóng to"
+                  onClick={() => setLightboxPhoto(null)}
+                  className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
-            <div className="max-h-[75vh] overflow-hidden bg-black flex items-center justify-center">
+
+            <div
+              className="relative flex-1 min-h-0 overflow-hidden bg-black flex items-center justify-center select-none"
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startX = touchStartXRef.current;
+                touchStartXRef.current = null;
+                const endX = e.changedTouches[0]?.clientX;
+                if (startX === null || endX === undefined) return;
+                const deltaX = endX - startX;
+                if (Math.abs(deltaX) >= 45) {
+                  stepLightbox(deltaX < 0 ? 1 : -1);
+                }
+              }}
+            >
+              {filteredPhotos.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="Ảnh trước"
+                  onClick={() => stepLightbox(-1)}
+                  className="absolute left-3 sm:left-4 z-10 w-10 h-10 rounded-full bg-[#0C2925]/80 hover:bg-[#0C2925] text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
               <img
                 src={lightboxPhoto.src}
                 srcSet={lightboxPhoto.srcSet}
                 sizes="(max-width: 1024px) 100vw, 1024px"
                 alt={lightboxPhoto.title}
                 referrerPolicy="no-referrer"
-                className="w-full max-h-[75vh] object-contain"
+                className="w-full max-h-[60vh] sm:max-h-[66vh] object-contain"
               />
+              {filteredPhotos.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="Ảnh tiếp theo"
+                  onClick={() => stepLightbox(1)}
+                  className="absolute right-3 sm:right-4 z-10 w-10 h-10 rounded-full bg-[#0C2925]/80 hover:bg-[#0C2925] text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
             </div>
+
+            {filteredPhotos.length > 1 && (
+              <div
+                className="border-t border-white/10 bg-[#0D1A17] px-3 sm:px-5 py-2.5 shrink-0"
+                data-testid="lightbox-filmstrip"
+              >
+                <div
+                  className="flex items-center gap-2 overflow-x-auto pb-0.5"
+                  role="tablist"
+                  aria-label="Danh sách ảnh thu nhỏ"
+                >
+                  {filteredPhotos.map((photo, index) => {
+                    const active = photo.id === lightboxPhoto.id;
+                    return (
+                      <button
+                        key={photo.id}
+                        ref={active ? activeThumbRef : null}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        aria-label={`Xem ảnh ${index + 1}: ${photo.title}`}
+                        onClick={() => setLightboxPhoto(photo)}
+                        className={`relative shrink-0 w-16 sm:w-20 aspect-[16/10] rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#F4D598] ring-2 ring-[#F4D598]/70 opacity-100'
+                            : 'border-white/15 opacity-55 hover:opacity-90'
+                        }`}
+                      >
+                        <img
+                          src={photo.src}
+                          srcSet={photo.srcSet}
+                          sizes="80px"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

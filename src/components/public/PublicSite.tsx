@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { MessageCircle, PhoneCall } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowUp, MessageCircle, PhoneCall } from 'lucide-react';
 import type { SiteSectionKey, SubdivisionId } from '../../types/realEstate';
 import {
   getRoleLabel,
@@ -18,6 +18,14 @@ import { GalleryNewsContactSection } from './GalleryNewsContactSection';
 export function PublicSite() {
   const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = useSpringTown();
   const [inventoryZone, setInventoryZone] = useState<SubdivisionId | 'ALL'>('ALL');
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 650);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const visibleSections = getVisibleOrderedSections(siteConfig).filter(
     (key) => key !== 'news' || news.some((article) => article.published),
@@ -172,32 +180,39 @@ export function PublicSite() {
       {/* Quiet Editorial Footer */}
       <footer className="bg-[#F4EFEA] border-t border-[#E0D8CE] py-12">
         <div className="max-w-7xl mx-auto px-6 lg:px-10 space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#E0D8CE]">
-            <div>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#E0D8CE]">
+            <div className="md:shrink-0">
               <p className="text-base font-bold tracking-[0.12em] text-[#12201C]">
                 VINHOMES MỸ LÂM
               </p>
               <p
-                className="text-xs text-[#52605A] mt-1 font-mono-tabular flex flex-wrap items-center gap-x-3 gap-y-1"
+                className="text-xs text-[#52605A] mt-1 font-mono-tabular flex flex-wrap items-center gap-x-2.5 gap-y-1"
                 data-testid="footer-hotline"
               >
-                <a href={`tel:${hotlineDigits}`} className="hover:text-[#1B4332] font-semibold">
+                <a
+                  href={`tel:${hotlineDigits}`}
+                  className="hover:text-[#1B4332] font-semibold whitespace-nowrap"
+                >
                   Hotline: {hotlineDisplay}
                 </a>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-[#9AA8A1]">
+                  |
+                </span>
                 <a
                   href={`https://zalo.me/${hotlineDigits}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#1B4332] font-semibold"
+                  className="hover:text-[#1B4332] font-semibold whitespace-nowrap"
                 >
                   Zalo: {hotlineDisplay}
                 </a>
                 {/* Chỉ hiện tên miền khi quản trị đã nhập tên miền thật (không hiện địa chỉ giả "example") */}
                 {siteConfig.domain.trim() && !siteConfig.domain.includes('example.') && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span>{siteConfig.domain}</span>
+                    <span aria-hidden="true" className="text-[#9AA8A1]">
+                      |
+                    </span>
+                    <span className="whitespace-nowrap">{siteConfig.domain}</span>
                   </>
                 )}
               </p>
@@ -234,7 +249,7 @@ export function PublicSite() {
           <p className="text-xs text-[#687871] leading-relaxed max-w-4xl">
             Trang do đơn vị phân phối lập để giới thiệu thông tin dự án, không phải website chính
             thức của chủ đầu tư. Dự án hiện chưa mở bán chính thức; sơ đồ phân khu không phải mặt
-            bằng chính thức. Nguồn đối chiếu: báo chí, văn bản cơ quan nhà nước (cập nhật 13/12/2026)
+            bằng chính thức. Nguồn đối chiếu: báo chí, văn bản cơ quan nhà nước (cập nhật 23/12/2026)
             và tổng quan dự án trên ssmneo.vn.
           </p>
         </div>
@@ -246,6 +261,17 @@ export function PublicSite() {
         aria-label="Liên hệ nhanh"
         data-testid="floating-contact-actions"
       >
+        {showBackToTop && (
+          <button
+            type="button"
+            aria-label="Lên đầu trang"
+            title="Lên đầu trang"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="hidden sm:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#12201C]/90 text-[#F4D598] border border-white/15 shadow-md hover:bg-[#12201C] transition-colors cursor-pointer"
+          >
+            <ArrowUp className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
         {showContact && (
           <a
             href="#dang-ky"

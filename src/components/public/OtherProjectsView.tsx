@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -6,9 +6,11 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  Phone,
   PhoneCall,
   RotateCcw,
   Search,
+  UserRound,
   X,
 } from 'lucide-react';
 import {
@@ -27,7 +29,9 @@ import { useSpringTown } from '../../services/store';
 import { getRoleLabel, resolvePortalViewForRole } from '../../utils/realEstateLogic';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
 import { ProjectInsights } from '../shared/ProjectInsights';
+import { ProjectWordmark } from './ProjectHeader';
 import { QuickConsultModal } from './QuickConsultModal';
+import './project.css';
 
 const REGIONS: (ProjectRegion | 'Tất cả')[] = ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'];
 const PROJECT_TYPES: (ProjectType | 'Tất cả')[] = [
@@ -107,13 +111,14 @@ export function OtherProjectsView() {
     null,
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuDialogRef = useRef<HTMLDialogElement>(null);
 
   const closeDetail = useCallback(() => setSelectedProject(null), []);
   const closeConsult = useCallback(() => setConsultTarget(null), []);
-  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const closeMobileMenu = useCallback(() => menuDialogRef.current?.close(), []);
 
   useModalBehavior(selectedProject !== null && consultTarget === null, closeDetail);
-  useModalBehavior(mobileMenuOpen, closeMobileMenu, { lockScroll: false });
+  useModalBehavior(mobileMenuOpen, closeMobileMenu);
 
   const handleRequestConsultation = (project: CatalogProject) => {
     setSelectedProject(null);
@@ -124,12 +129,12 @@ export function OtherProjectsView() {
   };
 
   const handleGeneralConsultation = () => {
-    setMobileMenuOpen(false);
+    closeMobileMenu();
     setConsultTarget({ interest: 'Tư vấn danh mục dự án phân phối', title: 'Tư vấn chọn dự án phù hợp' });
   };
 
   const goToPortal = () => {
-    setMobileMenuOpen(false);
+    closeMobileMenu();
     navigate(activeRole ? resolvePortalViewForRole(activeRole) : 'login');
   };
 
@@ -137,115 +142,112 @@ export function OtherProjectsView() {
   const portalLinkLabel = activeRole ? getRoleLabel(activeRole) : 'Đăng nhập';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4EFEA] text-[#17221E]">
-      {/* Consistent 3-Zone Public Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#F4EFEA]/95 backdrop-blur border-b border-[#E0D8CE]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-6">
-          <button
-            type="button"
-            onClick={() => navigate('public')}
-            className="text-sm sm:text-base font-bold tracking-[0.12em] text-[#12201C] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            VINHOMES MỸ LÂM
-          </button>
+    <div className="ml-project min-h-screen flex flex-col text-[#17221E] overflow-x-clip">
+      {/* Unified Deep-Emerald Editorial Header */}
+      <header className="ml-header">
+        <div className="ml-header-inner">
+          <ProjectWordmark onClick={() => navigate('public')} />
 
-          <nav
-            aria-label="Điều hướng danh mục dự án"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-[#45544E]"
-          >
-            <button
-              type="button"
-              onClick={() => navigate('public')}
-              className="hover:text-[#12201C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
+          <nav aria-label="Điều hướng danh mục dự án" className="ml-nav">
+            <button type="button" onClick={() => navigate('public')}>
               Vinhomes Mỹ Lâm
             </button>
-            <span className="font-semibold text-[#1B4332] border-b-2 border-[#1B4332] py-1 whitespace-nowrap shrink-0">
-              Dự án khác
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(activeRole ? resolvePortalViewForRole(activeRole) : 'login')
-              }
-              className="hover:text-[#12201C] text-[#1B4332] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
+            <span aria-current="page">Dự án khác</span>
+            <button type="button" onClick={goToPortal}>
               {portalLinkLabel}
             </button>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <a
-              href={`tel:${hotlineDigits}`}
-              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold font-mono-tabular text-[#1B4332] hover:underline whitespace-nowrap shrink-0"
-            >
-              <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="ml-shortcuts">
+            <a href={`tel:${hotlineDigits}`} className="ml-hotline">
+              <Phone size={16} aria-hidden="true" />
               {hotlineDisplay}
             </a>
             <button
               type="button"
               onClick={handleGeneralConsultation}
-              className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
+              className="ml-header-cta"
             >
               Đăng ký tư vấn
+              <ArrowUpRight size={17} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
+              className="ml-account"
+              aria-label={portalLinkLabel}
+              title={portalLinkLabel}
+              onClick={goToPortal}
+            >
+              <UserRound size={20} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                menuDialogRef.current?.showModal();
+                setMobileMenuOpen(true);
+              }}
+              aria-label="Mở menu"
+              aria-haspopup="dialog"
               aria-expanded={mobileMenuOpen}
               aria-controls="projects-mobile-menu"
-              className="md:hidden p-2 -mr-2 rounded-lg text-[#12201C] hover:bg-[#EAE2D9] cursor-pointer"
+              className="ml-menu-button"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <Menu size={24} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {mobileMenuOpen && (
-          <nav
-            id="projects-mobile-menu"
-            aria-label="Menu di động"
-            className="md:hidden border-t border-[#E0D8CE] bg-[#F4EFEA] px-6 py-4 space-y-1"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                navigate('public');
-              }}
-              className="block w-full text-left py-3 text-sm font-medium text-[#33413B] border-b border-[#E7E0D6] cursor-pointer"
-            >
-              Vinhomes Mỹ Lâm
-            </button>
-            <span className="block py-3 text-sm font-semibold text-[#1B4332] border-b border-[#E7E0D6]">
-              Dự án khác (đang xem)
-            </span>
-            <button
-              type="button"
-              onClick={goToPortal}
-              className="block w-full text-left py-3 text-sm font-semibold text-[#1B4332] border-b border-[#E7E0D6] cursor-pointer"
-            >
-              {portalLinkLabel}
-            </button>
-            <a
-              href={`tel:${hotlineDigits}`}
-              className="flex items-center gap-2 py-3 text-sm font-semibold font-mono-tabular text-[#1B4332]"
-            >
-              <PhoneCall className="w-4 h-4" aria-hidden="true" />
-              {hotlineDisplay}
-            </a>
-            <button
-              type="button"
-              onClick={handleGeneralConsultation}
-              className="w-full mt-2 h-11 rounded-xl text-sm font-semibold text-white cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
+        <dialog
+          ref={menuDialogRef}
+          id="projects-mobile-menu"
+          className="ml-menu"
+          aria-label="Menu danh mục dự án"
+          onClose={() => setMobileMenuOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeMobileMenu();
+          }}
+        >
+          <div className="ml-menu-inner">
+            <div className="ml-menu-heading">
+              <span>Vinhomes Mỹ Lâm</span>
+              <button aria-label="Đóng menu" type="button" onClick={closeMobileMenu}>
+                <X aria-hidden="true" />
+              </button>
+            </div>
+            <nav aria-label="Điều hướng danh mục dự án">
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  closeMobileMenu();
+                  navigate('public');
+                }}
+              >
+                Vinhomes Mỹ Lâm <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+              <a
+                href="/du-an"
+                aria-current="page"
+                onClick={(e) => {
+                  e.preventDefault();
+                  closeMobileMenu();
+                }}
+              >
+                Dự án khác (đang xem) <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </nav>
+            <button type="button" onClick={handleGeneralConsultation}>
               Đăng ký tư vấn
             </button>
-          </nav>
-        )}
+            <button type="button" onClick={goToPortal}>
+              {portalLinkLabel}
+            </button>
+            <a href={`tel:${hotlineDigits}`}>Hotline {hotlineDisplay}</a>
+            <a href={`https://zalo.me/${hotlineDigits}`} target="_blank" rel="noopener noreferrer">
+              Liên hệ qua Zalo
+            </a>
+          </div>
+        </dialog>
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-10 py-10 lg:py-14 space-y-8">
@@ -648,11 +650,18 @@ export function OtherProjectsView() {
         onClose={closeConsult}
       />
 
-      {/* Two Compact Floating Action Buttons Bottom-Right (Zalo + Call) */}
+      {/* Mobile contact bar and desktop shortcuts (unified with main landing page) */}
       <div
-        className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5"
+        className="ml-contact fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-2 bg-white border-t border-[#DFD7CC] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent"
         aria-label="Liên hệ nhanh Zalo và điện thoại"
       >
+        <button
+          type="button"
+          onClick={handleGeneralConsultation}
+          className="sm:hidden flex-1 text-center py-3 rounded-full bg-[#F2DEB9] text-[#143C32] font-semibold text-sm cursor-pointer"
+        >
+          Nhận tư vấn
+        </button>
         <a
           href={`https://zalo.me/${hotlineDigits}`}
           target="_blank"

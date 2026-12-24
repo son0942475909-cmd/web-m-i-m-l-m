@@ -504,3 +504,63 @@ export function filterListings(
   });
 }
 
+export type FaqTopic =
+  | 'Tất cả'
+  | 'Quy mô & phân khu'
+  | 'Khoáng nóng & tiện ích'
+  | 'Pháp lý & mở bán'
+  | 'Hạ tầng';
+
+export const FAQ_TOPICS: readonly FaqTopic[] = [
+  'Tất cả',
+  'Quy mô & phân khu',
+  'Khoáng nóng & tiện ích',
+  'Pháp lý & mở bán',
+  'Hạ tầng',
+];
+
+const FAQ_TOPIC_BY_ID: Record<string, Exclude<FaqTopic, 'Tất cả'>> = {
+  'faq-1': 'Quy mô & phân khu',
+  'faq-2': 'Quy mô & phân khu',
+  'faq-3': 'Quy mô & phân khu',
+  'faq-5': 'Quy mô & phân khu',
+  'faq-6': 'Quy mô & phân khu',
+  'faq-4': 'Khoáng nóng & tiện ích',
+  'faq-8': 'Khoáng nóng & tiện ích',
+  'faq-9': 'Khoáng nóng & tiện ích',
+  'faq-7': 'Pháp lý & mở bán',
+  'faq-12': 'Pháp lý & mở bán',
+  'faq-13': 'Pháp lý & mở bán',
+  'faq-10': 'Hạ tầng',
+  'faq-11': 'Hạ tầng',
+};
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+export function getFaqTopic(faqId: string): Exclude<FaqTopic, 'Tất cả'> {
+  return FAQ_TOPIC_BY_ID[faqId] ?? 'Quy mô & phân khu';
+}
+
+export function filterMyLamFaqs<T extends { id: string; question: string; answer: string }>(
+  faqs: readonly T[],
+  criteria: { query?: string; topic?: FaqTopic },
+): T[] {
+  const topic = criteria.topic ?? 'Tất cả';
+  const q = normalizeSearchText(criteria.query ?? '');
+  return faqs.filter((item) => {
+    if (topic !== 'Tất cả' && getFaqTopic(item.id) !== topic) return false;
+    if (q.length > 0) {
+      const hay = normalizeSearchText(`${item.question} ${item.answer}`);
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}

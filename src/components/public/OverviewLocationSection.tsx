@@ -1,10 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ArrowUpRight, Footprints, Navigation } from 'lucide-react';
 import { MY_LAM_PHOTOS } from '../../data/myLamPhotos';
 import {
   MY_LAM_DISTANCES,
   MY_LAM_INVESTMENT_FACTS,
   MY_LAM_ROUTE_DETAILS,
 } from '../../data/myLamFacts';
+import { gate, mediaLinks } from './tour/itinerary';
+
+const HOT_SPRING_ANGLES = [
+  {
+    key: 'stonePool' as const,
+    label: 'Bể đá ngoài trời',
+    caption: 'Bể ngâm viền đá tự nhiên giữa vườn cây · 63–65°C',
+    alt: 'Bể ngâm khoáng ngoài trời viền đá tự nhiên, phía sau là nhà nghỉ chân mái ngói',
+    tourHash: '#tham-quan/seiko-onsen/stonePool',
+  },
+  {
+    key: 'wavePool' as const,
+    label: 'Hồ mái gỗ sóng',
+    caption: 'Hồ ngâm khoáng ngoài trời có mái gỗ hình sóng tại Seiko Onsen',
+    alt: 'Hồ nước có mái gỗ hình sóng ngoài trời trong khu tắm khoáng Seiko Onsen',
+    tourHash: '#tham-quan/seiko-onsen/wavePool',
+  },
+  {
+    key: 'bambooPool' as const,
+    label: 'Bể xối ống tre',
+    caption: 'Trải nghiệm tắm khoáng kiểu Nhật với nguồn khoáng nóng tự nhiên',
+    alt: 'Bể tắm khoáng xối ống tre phong cách Nhật Bản tại Mỹ Lâm',
+    tourHash: '#tham-quan/seiko-onsen/bambooPool',
+  },
+  {
+    key: 'sauna' as const,
+    label: 'Phòng xông hơi',
+    caption: 'Không gian xông hơi gỗ tự nhiên trong tổ hợp Vinpearl Seiko Onsen',
+    alt: 'Phòng xông hơi ốp gỗ sáng màu trong khu tắm khoáng Seiko Onsen',
+    tourHash: '#tham-quan/seiko-onsen/sauna',
+  },
+] as const;
 
 interface OverviewLocationSectionProps {
   showOverview: boolean;
@@ -15,6 +48,11 @@ export function OverviewLocationSection({
   showOverview,
   showLocation,
 }: OverviewLocationSectionProps) {
+  const [activeAngleIdx, setActiveAngleIdx] = useState(0);
+  const currentAngle = HOT_SPRING_ANGLES[activeAngleIdx];
+  const currentPhoto = MY_LAM_PHOTOS[currentAngle.key];
+  const gateLinks = mediaLinks(gate);
+
   return (
     <>
       {showOverview && (
@@ -77,25 +115,85 @@ export function OverviewLocationSection({
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative rounded-2xl overflow-hidden bg-[#192823] min-h-[340px]">
-              <img
-                src={MY_LAM_PHOTOS.stonePool.src}
-                srcSet={MY_LAM_PHOTOS.stonePool.srcSet}
-                sizes="(max-width: 1023px) 100vw, 50vw"
-                alt="Bể ngâm khoáng ngoài trời viền đá tự nhiên, phía sau là nhà nghỉ chân mái ngói"
-                width={MY_LAM_PHOTOS.stonePool.width}
-                height={MY_LAM_PHOTOS.stonePool.height}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0D1915]/70 via-transparent to-transparent pointer-events-none" />
-              <div className="absolute bottom-5 left-5 right-5 text-white">
-                <p className="text-xs text-white/75">Bể khoáng ngoài trời · Ảnh: SSM Group</p>
-                <p className="text-sm font-medium mt-0.5">
-                  Vùng suối khoáng nóng tự nhiên 63–65°C tại phường Mỹ Lâm, Tuyên Quang
-                </p>
+            <div className="lg:col-span-6 flex flex-col gap-3">
+              <div className="relative flex-1 rounded-2xl overflow-hidden bg-[#192823] min-h-[340px] lg:min-h-[430px] border border-[#DFD7CC]">
+                <img
+                  key={currentAngle.key}
+                  src={currentPhoto.src}
+                  srcSet={currentPhoto.srcSet}
+                  sizes="(max-width: 1023px) 100vw, 50vw"
+                  alt={currentAngle.alt}
+                  width={currentPhoto.width}
+                  height={currentPhoto.height}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover object-[65%_62%]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071916]/85 via-[#071916]/20 to-transparent pointer-events-none" />
+                <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-end justify-between gap-3 text-white">
+                  <div className="max-w-md">
+                    <p className="text-[11px] font-medium tracking-wide text-[#F4D598]">
+                      0{activeAngleIdx + 1} / 0{HOT_SPRING_ANGLES.length} · Ảnh: SSM Group
+                    </p>
+                    <p className="text-base font-semibold mt-0.5">{currentAngle.label}</p>
+                    <p className="text-xs text-white/80 mt-0.5 leading-relaxed">
+                      {currentAngle.caption}
+                    </p>
+                  </div>
+                  <a
+                    href={currentAngle.tourHash}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0C2925]/85 hover:bg-[#F4D598] text-white hover:text-[#0C2925] border border-white/25 text-xs font-semibold transition-colors backdrop-blur-sm shrink-0"
+                  >
+                    Mở trong tour
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+                role="group"
+                aria-label="Chọn góc ảnh khu khoáng nóng Seiko Onsen"
+              >
+                {HOT_SPRING_ANGLES.map((angle, idx) => {
+                  const thumb = MY_LAM_PHOTOS[angle.key];
+                  const active = idx === activeAngleIdx;
+                  return (
+                    <button
+                      key={angle.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setActiveAngleIdx(idx)}
+                      className={`group relative rounded-xl overflow-hidden border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'border-[#1B4332] ring-2 ring-[#1B4332]/25'
+                          : 'border-[#DFD7CC] opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="aspect-[16/10] bg-[#192823] overflow-hidden">
+                        <img
+                          src={thumb.src}
+                          srcSet={thumb.srcSet}
+                          sizes="160px"
+                          alt=""
+                          width={thumb.width}
+                          height={thumb.height}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <span
+                        className={`block px-2 py-1.5 text-[11px] font-medium truncate ${
+                          active ? 'bg-[#1B4332] text-white' : 'bg-white text-[#33413B]'
+                        }`}
+                      >
+                        {angle.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -108,23 +206,69 @@ export function OverviewLocationSection({
           className="bg-white border-y border-[#E2E7E4] py-16 lg:py-24"
         >
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
-            <div className="max-w-3xl space-y-3 mb-12">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
-                Vị trí & hạ tầng kết nối
-              </p>
-              <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1] text-balance">
-                Khu du lịch suối khoáng nóng Mỹ Lâm, Tuyên Quang
-              </h2>
-              <p className="text-base text-[#45544E]">
-                Mặt tiền Quốc lộ 37, phường Mỹ Lâm, tỉnh Tuyên Quang · Phường Mỹ Lâm & xã Nhữ Khê –
-                vùng du lịch suối khoáng Mỹ Lâm.
-              </p>
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+              <div className="max-w-3xl space-y-3">
+                <p className="text-xs font-semibold tracking-[0.14em] text-[#9C7840]">
+                  Vị trí & hạ tầng kết nối
+                </p>
+                <h2 className="font-display text-3xl lg:text-5xl font-semibold text-[#12201C] leading-[1.1] text-balance">
+                  Khu du lịch suối khoáng nóng Mỹ Lâm, Tuyên Quang
+                </h2>
+                <p className="text-base text-[#45544E]">
+                  Mặt tiền Quốc lộ 37, phường Mỹ Lâm, tỉnh Tuyên Quang · Phường Mỹ Lâm & xã Nhữ Khê
+                  – vùng du lịch suối khoáng Mỹ Lâm.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href="#tham-quan/di-bo/approachRoad"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1B4332] text-white text-xs font-semibold hover:bg-[#143326] transition-colors"
+                >
+                  <Footprints className="w-3.5 h-3.5 text-[#F4D598]" aria-hidden="true" />
+                  Dạo bộ từ lối vào
+                </a>
+                <a
+                  href={gateLinks.directions}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#DFD7CC] bg-[#FAF7F3] text-[#12201C] text-xs font-semibold hover:border-[#1B4332] transition-colors"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-[#1B4332]" aria-hidden="true" />
+                  Chỉ đường Google Maps
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+              <div className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-[#192823] min-h-[260px] border border-[#E6EBE8]">
+                <img
+                  src={MY_LAM_PHOTOS.approachRoad.src}
+                  srcSet={MY_LAM_PHOTOS.approachRoad.srcSet}
+                  sizes="(max-width: 1023px) 100vw, 40vw"
+                  alt="Con đường qua cầu dẫn vào khu nghỉ dưỡng Vinpearl Mỹ Lâm"
+                  width={MY_LAM_PHOTOS.approachRoad.width}
+                  height={MY_LAM_PHOTOS.approachRoad.height}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover object-[64%_55%]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071916]/80 via-transparent to-transparent pointer-events-none" />
+                <div className="absolute bottom-4 left-4 right-4 text-white">
+                  <p className="text-[11px] text-[#F4D598] font-medium">
+                    Lối vào khu nghỉ dưỡng · Ảnh: SSM Group
+                  </p>
+                  <p className="text-sm font-medium mt-0.5">
+                    Kết nối trực tiếp tuyến đường nối Mỹ Lâm 8,9 km và Quốc lộ 37
+                  </p>
+                </div>
+              </div>
+
               {/* Connectivity + Distances */}
-              <div className="lg:col-span-12 space-y-8">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-8 border-b border-[#E6EBE8]">
+              <div className="lg:col-span-7 space-y-6 flex flex-col justify-between">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-6 border-b border-[#E6EBE8]">
                   {MY_LAM_DISTANCES.map((dist) => (
                     <div key={dist.label}>
                       <p className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] tabular-nums">
@@ -136,7 +280,7 @@ export function OverviewLocationSection({
                   ))}
                 </div>
 
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-[#2B3A34] leading-relaxed">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm text-[#2B3A34] leading-relaxed">
                   {MY_LAM_ROUTE_DETAILS.map((route) => (
                     <li
                       key={route.title}
@@ -157,3 +301,4 @@ export function OverviewLocationSection({
     </>
   );
 }
+

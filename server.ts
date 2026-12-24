@@ -361,7 +361,7 @@ async function startServer() {
     .trim()
     .replace(/\/+$/, '');
   app.get('/sitemap.xml', (_req: Request, res: Response) => {
-    const lastmod = '2026-12-14';
+    const lastmod = '2026-12-23';
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>

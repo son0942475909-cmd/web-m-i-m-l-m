@@ -593,3 +593,29 @@ test('isKnownAppPath: only "/" and real screen paths are pages; anything else is
     assert.equal(isKnownAppPath(bad), false, bad);
   }
 });
+
+test('filterMyLamFaqs supports accentless search and topic filtering across all 13 FAQs', async () => {
+  const { MY_LAM_FAQS } = await import('../data/myLamFacts');
+  const { FAQ_TOPICS, filterMyLamFaqs } = await import('./realEstateLogic');
+
+  assert.equal(filterMyLamFaqs(MY_LAM_FAQS, { topic: 'Tất cả', query: '' }).length, 13);
+
+  const golfMatches = filterMyLamFaqs(MY_LAM_FAQS, { query: 'san golf' });
+  assert.ok(golfMatches.length >= 2);
+  assert.ok(golfMatches.some((f) => f.id === 'faq-9'));
+
+  const infraOnly = filterMyLamFaqs(MY_LAM_FAQS, { topic: 'Hạ tầng' });
+  assert.equal(infraOnly.length, 2);
+  assert.deepEqual(
+    infraOnly.map((f) => f.id),
+    ['faq-10', 'faq-11'],
+  );
+
+  // Sum of individual topic buckets equals total 13 FAQs
+  const topicCounts = FAQ_TOPICS.filter((t) => t !== 'Tất cả').reduce(
+    (sum, topic) => sum + filterMyLamFaqs(MY_LAM_FAQS, { topic }).length,
+    0,
+  );
+  assert.equal(topicCounts, MY_LAM_FAQS.length);
+});
+

@@ -18,13 +18,13 @@
 .ml-project :focus-visible { outline: 3px solid #b5761b; outline-offset: 3px; }
 .ml-project :is(.ml-header, .ml-tour) :focus-visible { outline-color: var(--gold); }
 .ml-project #tim-can:focus, .ml-project #tham-quan:focus { outline: none; }
-.ml-project main h2.font-display, .ml-metrics .font-display {
+.ml-project main h1.font-display, .ml-project main h2.font-display, .ml-metrics .font-display {
   font-family: var(--serif);
   font-weight: 600;
   letter-spacing: -.025em;
   line-height: 1.12;
 }
-.ml-project main h2.font-display { font-size: clamp(2rem, 3.65vw, 3.75rem); }
+.ml-project main h1.font-display, .ml-project main h2.font-display { font-size: clamp(2rem, 3.65vw, 3.75rem); }
 .ml-project #tu-van { scroll-margin-top: calc(var(--header-h) + 1rem); }
 .ml-search { background: #fffdf8; }
 .ml-metrics { background: var(--accent-soft); }
@@ -59,6 +59,19 @@
   gap: 1rem;
   white-space: nowrap;
 }
+.ml-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--gold);
+  transform-origin: left center;
+  pointer-events: none;
+  opacity: .85;
+  transition: opacity .25s;
+}
+.ml-header[data-clear="true"] .ml-progress { opacity: 0; }
 .ml-brand, .ml-nav, .ml-shortcuts, .ml-header-cta, .ml-hotline, .ml-menu-button,
 .ml-menu-heading, .ml-menu-inner nav a { display: flex; align-items: center; }
 .ml-brand { gap: .75rem; color: var(--gold); flex-shrink: 0; }
@@ -77,6 +90,12 @@
   font-weight: 500;
 }
 .ml-header :is(.ml-hotline, .ml-nav a, .ml-nav button, .ml-account, .ml-menu-button):hover { color: var(--gold); }
+.ml-nav :is(a, span, button)[aria-current] {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: .45rem;
+  text-decoration-thickness: 1.5px;
+}
 .ml-shortcuts { gap: 1rem; }
 .ml-header-cta, .ml-hotline { font-size: .8125rem; gap: .5rem; }
 .ml-header-cta {

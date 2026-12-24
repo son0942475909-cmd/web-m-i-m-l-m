@@ -39,9 +39,15 @@ interface ProjectHeaderProps {
   onProjects: () => void;
 }
 
-function Wordmark() {
-  return (
-    <a href="#top" className="ml-brand" aria-label="Vinhomes Mỹ Lâm · Về đầu trang">
+export function ProjectWordmark({
+  href = '#top',
+  onClick,
+}: {
+  href?: string;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
       <svg
         width="49"
         height="48"
@@ -60,6 +66,25 @@ function Wordmark() {
       <span>
         Vinhomes<small>Mỹ Lâm</small>
       </span>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="ml-brand text-left cursor-pointer"
+        aria-label="Vinhomes Mỹ Lâm · Về trang chủ"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <a href={href} className="ml-brand" aria-label="Vinhomes Mỹ Lâm · Về đầu trang">
+      {content}
     </a>
   );
 }
@@ -77,24 +102,64 @@ export function ProjectHeader({
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [atTop, setAtTop] = useState(true);
+  const [activeAnchor, setActiveAnchor] = useState<string>('');
+  const [scrollProgress, setScrollProgress] = useState(0);
   useModalBehavior(open, () => menu.current?.close());
+
   useEffect(() => {
-    const onScroll = () => setAtTop(window.scrollY < 20);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    const primaryLinks = links.filter((link) => link.primary);
+    const updateScrollState = () => {
+      const y = window.scrollY;
+      setAtTop(y < 20);
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+      if (y < 20 || primaryLinks.length === 0) {
+        setActiveAnchor('');
+        return;
+      }
+      const threshold = 132;
+      let current = '';
+      for (const link of primaryLinks) {
+        const el = document.getElementById(link.href.slice(1));
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= threshold) {
+          current = link.href;
+        }
+      }
+      // Clear highlight once scrolled completely past the last primary section
+      const lastLink = primaryLinks[primaryLinks.length - 1];
+      const lastEl = lastLink ? document.getElementById(lastLink.href.slice(1)) : null;
+      if (lastEl && lastEl.getBoundingClientRect().bottom < threshold) {
+        current = '';
+      }
+      setActiveAnchor(current);
+    };
+
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    window.addEventListener('resize', updateScrollState, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, [links]);
+
   const close = () => menu.current?.close();
   const contact = links.find((link) => link.key === 'contact');
   return (
     <header className="ml-header" data-overlay={overlay} data-clear={overlay && atTop}>
       <div className="ml-header-inner">
-        <Wordmark />
+        <ProjectWordmark />
         <nav aria-label="Điều hướng chính" className="ml-nav">
           {links
             .filter((link) => link.primary)
             .map((link) => (
-              <a key={link.key} href={link.href}>
+              <a
+                key={link.key}
+                href={link.href}
+                aria-current={!atTop && activeAnchor === link.href ? 'location' : undefined}
+              >
                 {link.title}
               </a>
             ))}
@@ -138,6 +203,11 @@ export function ProjectHeader({
           </button>
         </div>
       </div>
+      <span
+        className="ml-progress"
+        aria-hidden="true"
+        style={{ transform: `scaleX(${scrollProgress})` }}
+      />
 
       <dialog
         ref={menu}

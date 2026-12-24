@@ -15,14 +15,32 @@ const clamp = (v: number) => Math.max(0, Math.min(v, 100));
 type Point = { x: number; y: number };
 
 export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, onReady }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef({ distance: 0, zoom: 1 });
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const [point, setPoint] = useState({ x: view.focus, y: view.focusY ?? 50 });
   const scale = (view.scale ?? 1) * zoom;
 
   useEffect(() => {
     if (zoom === 1) setPoint({ x: view.focus, y: view.focusY ?? 50 });
   }, [zoom, view]);
+
+  // Allow trackpad pinch (ctrlKey) or wheel zoom while already zoomed, without hijacking normal page scroll.
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey && zoomRef.current <= 1) return;
+      event.preventDefault();
+      const delta = -event.deltaY * (event.ctrlKey || event.metaKey ? 0.008 : 0.0025);
+      const next = Math.round(Math.min(3, Math.max(1, zoomRef.current + delta)) * 20) / 20;
+      onZoom(next);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }, [onZoom]);
 
   // Both the cover crop and the transform pivot follow this normalized position.
   // The sum of their travel is the surplus width/height of the scaled photo.
@@ -66,6 +84,7 @@ export function SceneCamera({ image, view, saveData, zoom, onZoom, onFailure, on
   const position = `${point.x}% ${point.y}%`;
   return (
     <div
+      ref={containerRef}
       role="group"
       className="tour-pan"
       tabIndex={0}

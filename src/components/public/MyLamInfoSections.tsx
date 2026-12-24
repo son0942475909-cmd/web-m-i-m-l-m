@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { stops, stopLink } from './tour/itinerary';
+import React, { useMemo, useState } from 'react';
+import { photoSrcSet } from '../../data/myLamPhotos';
+import { stops, stopLink, viewsAt } from './tour/itinerary';
 import {
   AlertCircle,
   CheckCircle2,
@@ -7,8 +8,9 @@ import {
   Clock,
   FileCheck2,
   HelpCircle,
+  Search,
   ShieldCheck,
-  Sparkles,
+  X,
 } from 'lucide-react';
 import {
   MY_LAM_AMENITIES,
@@ -19,6 +21,7 @@ import {
   MY_LAM_UNANNOUNCED_ITEMS,
   type AmenityStatus,
 } from '../../data/myLamFacts';
+import { FAQ_TOPICS, filterMyLamFaqs, type FaqTopic } from '../../utils/realEstateLogic';
 
 const AMENITY_STATUS_STYLES: Record<AmenityStatus, string> = {
   'Đã hoạt động': 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]',
@@ -41,7 +44,33 @@ export function MyLamInfoSections({
   showLegal = true,
   showFaq = true,
 }: MyLamInfoSectionsProps) {
-  const [openFaqId, setOpenFaqId] = useState<string | null>(MY_LAM_FAQS[0]?.id ?? null);
+  const [openFaqIds, setOpenFaqIds] = useState<string[]>(
+    MY_LAM_FAQS[0] ? [MY_LAM_FAQS[0].id] : [],
+  );
+  const [faqQuery, setFaqQuery] = useState('');
+  const [faqTopic, setFaqTopic] = useState<FaqTopic>('Tất cả');
+
+  const filteredFaqs = useMemo(
+    () => filterMyLamFaqs(MY_LAM_FAQS, { query: faqQuery, topic: faqTopic }),
+    [faqQuery, faqTopic],
+  );
+
+  const allFilteredOpen =
+    filteredFaqs.length > 0 && filteredFaqs.every((item) => openFaqIds.includes(item.id));
+
+  const toggleFaq = (id: string) => {
+    setOpenFaqIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const toggleAllFilteredFaqs = () => {
+    if (allFilteredOpen) {
+      setOpenFaqIds([]);
+    } else {
+      setOpenFaqIds(filteredFaqs.map((item) => item.id));
+    }
+  };
 
   return (
     <>
@@ -69,53 +98,127 @@ export function MyLamInfoSections({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {MY_LAM_AMENITIES.map((item, idx) => {
-              const scene = showTour && stops.find((stop) => stop.amenity?.id === item.id);
+              const matchedStop = stops.find((stop) => stop.amenity?.id === item.id);
+              const scene = showTour ? matchedStop : undefined;
+              const angleCount = matchedStop ? viewsAt(matchedStop).length : 0;
+              const isWideLast = idx === MY_LAM_AMENITIES.length - 1;
+              const focusPos = matchedStop
+                ? `${matchedStop.focus}% ${matchedStop.focusY ?? 50}%`
+                : '50% 50%';
+              const jumpToTour = (event: React.MouseEvent<HTMLAnchorElement>) => {
+                if (
+                  event.currentTarget.hash === window.location.hash &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.shiftKey
+                ) {
+                  const stage = document.getElementById('tham-quan');
+                  stage?.focus({ preventScroll: true });
+                  stage?.scrollIntoView({ behavior: 'instant' });
+                }
+              };
+
               return (
                 <article
                   key={item.id}
-                  className={`bg-white border border-[#DFD7CC] rounded-2xl p-6 flex flex-col justify-between gap-4 ${
-                    idx === MY_LAM_AMENITIES.length - 1 ? 'lg:col-span-2' : ''
+                  className={`group bg-white border border-[#DFD7CC] rounded-2xl overflow-hidden flex flex-col justify-between transition-colors hover:border-[#1B4332]/45 ${
+                    isWideLast ? 'lg:col-span-2' : ''
                   }`}
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="font-mono-tabular text-xs font-bold text-[#8B6234]">
-                        0{idx + 1}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md border whitespace-nowrap ${AMENITY_STATUS_STYLES[item.status]}`}
+                  <div>
+                    {matchedStop && (
+                      <div
+                        className={`relative overflow-hidden bg-[#192823] ${
+                          isWideLast ? 'aspect-[16/10] lg:aspect-[21/9]' : 'aspect-[16/10]'
+                        }`}
                       >
-                        {item.status}
-                      </span>
+                        {scene ? (
+                          <a
+                            href={stopLink(scene)}
+                            aria-label={`Xem ${scene.title} trong tour tương tác`}
+                            onClick={jumpToTour}
+                            className="block w-full h-full"
+                          >
+                            <img
+                              src={matchedStop.image}
+                              srcSet={photoSrcSet(matchedStop.image)}
+                              sizes={
+                                isWideLast
+                                  ? '(max-width: 1023px) 100vw, 66vw'
+                                  : '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw'
+                              }
+                              alt={matchedStop.alt}
+                              loading="lazy"
+                              decoding="async"
+                              style={{ objectPosition: focusPos }}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                            />
+                          </a>
+                        ) : (
+                          <img
+                            src={matchedStop.image}
+                            srcSet={photoSrcSet(matchedStop.image)}
+                            sizes={
+                              isWideLast
+                                ? '(max-width: 1023px) 100vw, 66vw'
+                                : '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw'
+                            }
+                            alt={matchedStop.alt}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ objectPosition: focusPos }}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                        <div
+                          className="absolute inset-0 bg-gradient-to-t from-[#091C18]/55 via-transparent to-transparent pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                          <span className="font-mono-tabular text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#0C2925]/80 text-[#F4D598] backdrop-blur-sm">
+                            0{idx + 1}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md border whitespace-nowrap ${AMENITY_STATUS_STYLES[item.status]}`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+                        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] text-white/90 pointer-events-none">
+                          <span className="bg-black/35 backdrop-blur-sm px-2 py-0.5 rounded">
+                            {matchedStop.visual === 'anh-chup' ? 'Ảnh thực tế' : 'Phối cảnh minh họa'}
+                          </span>
+                          {angleCount > 1 && (
+                            <span className="font-mono-tabular bg-[#0C2925]/80 text-[#F4D598] px-2 py-0.5 rounded backdrop-blur-sm">
+                              {angleCount} góc ảnh
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="p-5 sm:p-6 space-y-2.5">
+                      <h3 className="text-base font-bold text-[#12201C] leading-snug">{item.name}</h3>
+                      <p className="text-sm text-[#45544E] leading-relaxed">{item.summary}</p>
                     </div>
-                    <h3 className="text-base font-bold text-[#12201C] leading-snug">{item.name}</h3>
-                    <p className="text-sm text-[#45544E] leading-relaxed">{item.summary}</p>
                   </div>
-                  {scene && (
-                    <a
-                      className="ml-tour-link"
-                      href={stopLink(scene)}
-                      aria-label={`Tham quan ${scene.title}`}
-                      onClick={(event) => {
-                        if (
-                          event.currentTarget.hash === window.location.hash &&
-                          !event.ctrlKey &&
-                          !event.metaKey &&
-                          !event.shiftKey
-                        ) {
-                          const stage = document.getElementById('tham-quan');
-                          stage?.focus({ preventScroll: true });
-                          stage?.scrollIntoView({ behavior: 'instant' });
-                        }
-                      }}
-                    >
-                      Tham quan <span aria-hidden="true">↗</span>
-                    </a>
-                  )}
-                  <p className="text-[11px] text-[#687871] pt-3 border-t border-[#EFE9E1] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#8B6234] shrink-0" aria-hidden="true" />
-                    <span>{item.sourceNote}</span>
-                  </p>
+
+                  <div className="px-5 sm:px-6 pb-5 sm:pb-6 space-y-3">
+                    {scene && (
+                      <a
+                        className="ml-tour-link"
+                        href={stopLink(scene)}
+                        aria-label={`Tham quan ${scene.title}`}
+                        onClick={jumpToTour}
+                      >
+                        Tham quan{angleCount > 1 ? ` (${angleCount} góc ảnh)` : ''}{' '}
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    )}
+                    <p className="text-[11px] text-[#687871] pt-3 border-t border-[#EFE9E1] leading-relaxed">
+                      <span className="font-semibold text-[#8B6234]">Nguồn:</span> {item.sourceNote}
+                    </p>
+                  </div>
                 </article>
               );
             })}
@@ -191,7 +294,7 @@ export function MyLamInfoSections({
                   <h3 className="text-base font-bold text-[#12201C]">Thông tin chưa công bố</h3>
                 </div>
                 <p className="text-xs text-[#52605A]">
-                  Tính đến 14/12/2026, chủ đầu tư chưa ban hành văn bản mở bán chính thức cho các
+                  Tính đến 23/12/2026, chủ đầu tư chưa ban hành văn bản mở bán chính thức cho các
                   mục sau:
                 </p>
                 <ul className="space-y-2.5 text-sm text-[#2B3A34]">
@@ -238,7 +341,7 @@ export function MyLamInfoSections({
               <FileCheck2 className="w-4 h-4 text-[#1B4332] shrink-0" aria-hidden="true" />
               <span>
                 Nguồn đối chiếu: Quyết định 820/QĐ-TTg, 268/QĐ-UBND và thông tin báo chí (cập nhật
-                13/12/2026).
+                23/12/2026).
               </span>
             </div>
           </div>
@@ -253,55 +356,146 @@ export function MyLamInfoSections({
           className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#8B6234]">
-                GIẢI ĐÁP THẮC MẮC PHỔ BIẾN
-              </p>
-              <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] leading-[1.12]">
-                Hỏi đáp về Vinhomes Mỹ Lâm
-              </h2>
-              <p className="text-sm text-[#45544E] leading-relaxed">
-                13 câu hỏi trọng tâm về quy mô, chủ đầu tư, nguồn khoáng nóng, pháp lý, hạ tầng kết
-                nối và tình trạng mở bán hiện tại.
-              </p>
-              <div className="pt-2 flex items-center gap-2 text-xs font-semibold text-[#1B4332]">
+            <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-28">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold tracking-[0.14em] text-[#8B6234]">
+                  GIẢI ĐÁP THẮC MẮC PHỔ BIẾN
+                </p>
+                <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] leading-[1.12]">
+                  Hỏi đáp về Vinhomes Mỹ Lâm
+                </h2>
+                <p className="text-sm text-[#45544E] leading-relaxed">
+                  {MY_LAM_FAQS.length} câu hỏi trọng tâm về quy mô, chủ đầu tư, nguồn khoáng nóng,
+                  pháp lý, hạ tầng kết nối và tình trạng mở bán hiện tại.
+                </p>
+              </div>
+
+              <div className="relative">
+                <Search
+                  className="w-4 h-4 text-[#687871] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={faqQuery}
+                  onChange={(e) => setFaqQuery(e.target.value)}
+                  aria-label="Tìm câu hỏi nhanh"
+                  placeholder="Tìm nhanh (vd: sân golf, mở bán, 63°C...)"
+                  className="w-full h-10 pl-10 pr-9 text-sm bg-white border border-[#DFD7CC] rounded-xl focus:outline-none focus:border-[#1B4332]"
+                />
+                {faqQuery && (
+                  <button
+                    type="button"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={() => setFaqQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#687871] hover:text-[#12201C]"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Lọc câu hỏi theo chủ đề"
+              >
+                {FAQ_TOPICS.map((topic) => {
+                  const active = faqTopic === topic;
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setFaqTopic(topic)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        active
+                          ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                          : 'bg-white text-[#45544E] border-[#DFD7CC] hover:border-[#1B4332]'
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-1 flex items-center gap-2 text-xs font-semibold text-[#1B4332]">
                 <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Chưa thấy câu hỏi của bạn? Để lại yêu cầu ở form bên dưới.</span>
               </div>
             </div>
 
-            <div className="lg:col-span-8 divide-y divide-[#DFD7CC] bg-white border border-[#DFD7CC] rounded-2xl overflow-hidden">
-              {MY_LAM_FAQS.map((faq, idx) => {
-                const isOpen = openFaqId === faq.id;
-                return (
-                  <div key={faq.id}>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                      className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FAF7F3] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-start gap-3 text-sm sm:text-[15px] font-semibold text-[#12201C]">
-                        <span className="font-mono-tabular text-xs text-[#8B6234] pt-0.5 shrink-0">
-                          {String(idx + 1).padStart(2, '0')}.
-                        </span>
-                        <span>{faq.question}</span>
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-[#52605A] shrink-0 transition-transform ${
-                          isOpen ? 'rotate-180 text-[#1B4332]' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="px-5 sm:px-6 pb-5 pl-12 sm:pl-14 text-sm text-[#45544E] leading-relaxed bg-[#FCFBF9]">
-                        {faq.answer}
+            <div className="lg:col-span-8 space-y-3">
+              <div className="flex items-center justify-between gap-3 text-xs text-[#52605A]">
+                <span data-testid="faq-result-count">
+                  Hiển thị <strong className="font-mono-tabular text-[#12201C]">{filteredFaqs.length}</strong> /{' '}
+                  <span className="font-mono-tabular">{MY_LAM_FAQS.length}</span> câu hỏi
+                </span>
+                {filteredFaqs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllFilteredFaqs}
+                    className="font-semibold text-[#1B4332] hover:underline underline-offset-4"
+                  >
+                    {allFilteredOpen ? 'Thu gọn tất cả' : 'Mở tất cả'}
+                  </button>
+                )}
+              </div>
+
+              {filteredFaqs.length === 0 ? (
+                <div className="bg-white border border-[#DFD7CC] rounded-2xl p-8 text-center space-y-3">
+                  <p className="text-sm font-semibold text-[#12201C]">
+                    Không tìm thấy câu hỏi phù hợp với từ khóa hiện tại.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFaqQuery('');
+                      setFaqTopic('Tất cả');
+                    }}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold text-white"
+                    style={{ backgroundColor: 'var(--accent-primary)' }}
+                  >
+                    Xóa bộ lọc
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#DFD7CC] bg-white border border-[#DFD7CC] rounded-2xl overflow-hidden">
+                  {filteredFaqs.map((faq) => {
+                    const originalIndex = MY_LAM_FAQS.findIndex((item) => item.id === faq.id);
+                    const isOpen = openFaqIds.includes(faq.id);
+                    return (
+                      <div key={faq.id}>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => toggleFaq(faq.id)}
+                          className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FAF7F3] transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-start gap-3 text-sm sm:text-[15px] font-semibold text-[#12201C]">
+                            <span className="font-mono-tabular text-xs text-[#8B6234] pt-0.5 shrink-0">
+                              {String(originalIndex + 1).padStart(2, '0')}.
+                            </span>
+                            <span>{faq.question}</span>
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#52605A] shrink-0 transition-transform ${
+                              isOpen ? 'rotate-180 text-[#1B4332]' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        {isOpen && (
+                          <div className="px-5 sm:px-6 pb-5 pl-12 sm:pl-14 text-sm text-[#45544E] leading-relaxed bg-[#FCFBF9]">
+                            {faq.answer}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -309,3 +503,4 @@ export function MyLamInfoSections({
     </>
   );
 }
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical } from 'lucide-react';
 import { SECTION_LABELS } from '../../data/projectData';
 import type { AccentTheme, SiteConfig, SiteSectionKey } from '../../types/realEstate';
@@ -17,6 +17,10 @@ export function WebBuilderView() {
   const [draft, setDraft] = useState<SiteConfig>(siteConfig);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [savedToast, setSavedToast] = useState(false);
+
+  useEffect(() => {
+    setDraft(siteConfig);
+  }, [siteConfig]);
 
   const commitConfig = async (next: SiteConfig) => {
     setDraft(next);
