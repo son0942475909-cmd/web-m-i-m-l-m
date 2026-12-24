@@ -61,11 +61,14 @@ export function QuickConsultModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFormError(null);
 
     const validation = validateLeadInput({ fullName, phone, interest });
     if (!validation.valid) {
       setErrors(validation.errors);
+      if (validation.errors.fullName) nameInputRef.current?.focus();
+      else document.getElementById('qc-phone')?.focus();
       return;
     }
 
@@ -153,7 +156,7 @@ export function QuickConsultModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit} aria-busy={submitting} noValidate className="space-y-4">
             <div>
               <label htmlFor="qc-name" className="block text-xs font-semibold text-[#33413B] mb-1">
                 Họ và tên

@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist dist-server server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/security.test.ts server/pageMetadata.test.ts src/utils/realEstateLogic.test.ts src/components/public/tour/itinerary.test.ts",
+    "test": "tsx --test server/security.test.ts server/pageMetadata.test.ts src/services/leadReceipt.test.ts src/utils/realEstateLogic.test.ts src/components/public/tour/itinerary.test.ts",
     "test:security": "tsx --test server/security.test.ts"
   },
   "dependencies": {

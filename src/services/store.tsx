@@ -93,6 +93,7 @@ import {
   type PersistedLocalState,
   type PersistedPublicPrefs,
 } from './localPersistence';
+import { waitForLeadReceipt } from './leadReceipt';
 
 const loadWorkspaceDb = () => import('./workspaceDb');
 type WorkspaceDb = typeof import('./workspaceDb');
@@ -1301,7 +1302,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         ],
       };
 
-      const [firestoreRes, serverBackupRes] = await Promise.allSettled([
+      await waitForLeadReceipt(
         loadWorkspaceDb().then(({ db, doc, setDoc, serverTimestamp }) =>
           setDoc(doc(db, 'leads', leadId), {
             fullName: newLead.fullName,
@@ -1317,6 +1318,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         ),
         fetch('/api/leads/public', {
           method: 'POST',
+          keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: leadId,
@@ -1327,31 +1329,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             assignee: newLead.assignee,
           }),
         }),
-      ]);
-
-      const firestoreOk = firestoreRes.status === 'fulfilled';
-      let serverOk = false;
-      let serverRejectionMsg: string | null = null;
-
-      if (serverBackupRes.status === 'fulfilled') {
-        if (serverBackupRes.value.ok) {
-          serverOk = true;
-        } else if (serverBackupRes.value.status === 400 || serverBackupRes.value.status === 429) {
-          try {
-            const errBody = (await serverBackupRes.value.json()) as { error?: string };
-            serverRejectionMsg = errBody.error || null;
-          } catch {
-            // ignore
-          }
-        }
-      }
-
-      if (!firestoreOk && !serverOk) {
-        throw new Error(
-          serverRejectionMsg ||
-            'Không thể kết nối máy chủ để lưu thông tin đăng ký. Vui lòng kiểm tra kết nối mạng hoặc liên hệ trực tiếp Hotline / Zalo.',
-        );
-      }
+      );
 
       setLeads((prev) => [newLead, ...prev]);
       return newLead;

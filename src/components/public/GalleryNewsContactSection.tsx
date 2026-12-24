@@ -160,6 +160,7 @@ export function GalleryNewsContactSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSpamError(null);
 
     const validation = validateLeadInput({ fullName, phone, interest });
@@ -422,6 +423,7 @@ export function GalleryNewsContactSection({
                   {submittedLeadName ? (
                     <div
                       className="py-8 text-center space-y-4"
+                      role="status"
                       data-testid="lead-confirmation"
                     >
                       <CheckCircle2 className="w-10 h-10 text-[#1B4332] mx-auto" />
@@ -435,14 +437,17 @@ export function GalleryNewsContactSection({
                       </p>
                       <button
                         type="button"
-                        onClick={() => setSubmittedLeadName(null)}
+                        onClick={() => {
+                          setSubmittedLeadName(null);
+                          requestAnimationFrame(() => nameInputRef.current?.focus());
+                        }}
                         className="inline-flex items-center px-5 py-2.5 text-xs font-semibold text-[#0F5143] border border-[#C4DAD3] rounded-lg hover:bg-[#EBF3F0] transition-colors"
                       >
                         Đăng ký thêm yêu cầu khác
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+                    <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-5" noValidate>
                       {/* Hidden honeypot field against automated spam bots */}
                       <div
                         aria-hidden="true"
@@ -529,6 +534,7 @@ export function GalleryNewsContactSection({
                               <button
                                 key={preset.label}
                                 type="button"
+                                aria-pressed={active}
                                 onClick={() => setInterest(preset.value)}
                                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                                   active
