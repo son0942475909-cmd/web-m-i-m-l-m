@@ -151,7 +151,7 @@ export const PublicSite = memo(function PublicSite() {
         );
       case 'faq':
         return (
-          <MyLamInfoSections key="faq" showAmenities={false} showLegal={false} showFaq={true} />
+          <MyLamInfoSections key="faq" showAmenities={false} showLegal={false} showFaq={true} showContact={showContact} />
         );
       case 'news':
         return (

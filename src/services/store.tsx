@@ -372,15 +372,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     workspaceTheme,
   ]);
 
-  // Apply accent theme attribute and SEO title
   useEffect(() => {
     document.documentElement.setAttribute('data-accent', siteConfig.accentTheme);
-    // Tiêu đề do Quản trị đặt chỉ dùng cho trang chủ. Các màn hình khác (/du-an, /dang-nhap...)
-    // giữ tiêu đề riêng do App.tsx đặt theo getRouteMetadata.
-    if (view === 'public' && siteConfig.seoTitle.trim()) {
-      document.title = siteConfig.seoTitle;
-    }
-  }, [siteConfig.accentTheme, siteConfig.seoTitle, view]);
+  }, [siteConfig.accentTheme]);
 
   // Sync browser Back/Forward (popstate) and direct hash navigation (#du-an, #quan-tri, etc.)
   useEffect(() => {

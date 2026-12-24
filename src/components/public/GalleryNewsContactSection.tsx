@@ -62,6 +62,7 @@ export function GalleryNewsContactSection({
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [interest, setInterest] = useState(INTEREST_OPTIONS[0]);
+  const selectedPreset = QUICK_NEED_PRESETS.find((preset) => preset.value === interest);
   const [honeypot, setHoneypot] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [spamError, setSpamError] = useState<string | null>(null);
@@ -69,6 +70,18 @@ export function GalleryNewsContactSection({
   const [submittedLeadName, setSubmittedLeadName] = useState<string | null>(null);
   const formMountedAtRef = useRef<number>(Date.now());
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const contactRef = useRef<HTMLDivElement>(null);
+
+  // On phones the sticky "Nhận tư vấn" bar must not cover the form's submit button.
+  useEffect(() => {
+    const contact = contactRef.current;
+    if (!contact) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      contact.dataset.visible = String(entry.isIntersecting);
+    }, { rootMargin: '-68px 0px -60px' });
+    observer.observe(contact);
+    return () => observer.disconnect();
+  }, [showContact]);
 
   useEffect(() => {
     if (showContact && selectedInterestPrefill) {
@@ -229,7 +242,7 @@ export function GalleryNewsContactSection({
             </div>
 
             <div
-              className="flex flex-wrap items-center gap-1 p-1 bg-[#EEF2EF] rounded-lg self-start md:self-auto"
+              className="ml-photo-filter flex flex-wrap items-center gap-1 p-1 bg-[#EEF2EF] rounded-lg self-start md:self-auto"
               role="group"
               aria-label="Lọc thư viện ảnh"
             >
@@ -369,11 +382,11 @@ export function GalleryNewsContactSection({
       {showContact && (
         <section
           id="dang-ky"
-          className="bg-[#10362E] text-white py-16 lg:py-24"
+          className="bg-[#10362E] text-white py-10 sm:py-16 lg:py-24"
         >
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-              <div className="lg:col-span-5 space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-y-5 lg:gap-x-16 items-start">
+              <div className="lg:col-span-5 space-y-3 lg:space-y-5">
                 <p className="text-xs font-semibold tracking-[0.14em] text-[#D4A373]">
                   Đăng ký tư vấn trực tiếp
                 </p>
@@ -381,44 +394,11 @@ export function GalleryNewsContactSection({
                   Nhận thông tin mở bán chính thức
                 </h2>
                 <p className="text-sm lg:text-base text-white/75 leading-relaxed">
-                  Dự án Vinhomes Mỹ Lâm hiện chưa mở bán. Để lại thông tin liên hệ để nhận sớm nhất
-                  thông báo mở bán chính thức, tiến độ pháp lý – hạ tầng và lịch tham quan thực tế
-                  tại Mỹ Lâm.
+                  Vinhomes Mỹ Lâm chưa mở bán. Đăng ký để nhận tin về tiến độ, pháp lý hoặc lịch tham quan.
                 </p>
-
-                <div className="pt-4 border-t border-white/15 space-y-3 text-xs text-white/75">
-                  <p>Phòng kinh doanh phân phối · Dự án Vinhomes Mỹ Lâm</p>
-                  <p>Hỗ trợ tham quan thực tế khu du lịch suối khoáng Mỹ Lâm.</p>
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                    <a
-                      href={`tel:${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold font-mono-tabular transition-colors"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
-                      Gọi ngay {siteConfig.hotline && /\d/.test(siteConfig.hotline) ? siteConfig.hotline : '0355 279 669'}
-                    </a>
-                    <a
-                      href={`https://zalo.me/${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-white/20 hover:bg-white/10 text-white font-semibold transition-colors"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
-                      Chat Zalo
-                    </a>
-                  </div>
-                </div>
-
-                <FinancialEstimatorCard
-                  onApplyToForm={(summary) => {
-                    setInterest(summary);
-                    setSubmittedLeadName(null);
-                    window.setTimeout(() => nameInputRef.current?.focus(), 40);
-                  }}
-                />
               </div>
 
-              <div id="tu-van" tabIndex={-1} className="lg:col-span-7">
+              <div id="tu-van" ref={contactRef} tabIndex={-1} className="lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
                 <div className="bg-white text-[#17221E] rounded-2xl p-6 sm:p-8">
                   {submittedLeadName ? (
                     <div
@@ -527,9 +507,9 @@ export function GalleryNewsContactSection({
                       </div>
 
                       <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn nhanh nhu cầu tư vấn">
+                        <div className="ml-need-presets flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn nhanh nhu cầu tư vấn">
                           {QUICK_NEED_PRESETS.map((preset) => {
-                            const active = interest === preset.value;
+                            const active = selectedPreset === preset;
                             return (
                               <button
                                 key={preset.label}
@@ -553,7 +533,7 @@ export function GalleryNewsContactSection({
                             htmlFor="lead-interest"
                             className="block text-xs font-semibold text-[#33413B] mb-1.5"
                           >
-                            Quan tâm phân khu / loại sản phẩm
+                            Nhu cầu tư vấn hoặc mã căn
                           </label>
                           <input
                             id="lead-interest"
@@ -561,11 +541,12 @@ export function GalleryNewsContactSection({
                             aria-describedby={formErrors.interest ? 'lead-interest-error' : undefined}
                             list="interest-suggestions"
                             type="text"
-                            value={interest}
+                            value={selectedPreset?.label ?? interest}
+                            title={interest}
                             onChange={(e) => setInterest(e.target.value)}
-                            placeholder="Chọn hoặc nhập phân khu / mã căn quan tâm"
+                            placeholder="Phân khu hoặc mã căn"
                             maxLength={160}
-                            className="w-full h-11 px-3.5 text-sm bg-[#FAFBF9] border border-[#D4DCD7] rounded-lg focus:outline-none focus:border-[#0F5143]"
+                            className="w-full h-11 px-3.5 text-ellipsis text-sm bg-[#FAFBF9] border border-[#D4DCD7] rounded-lg focus:outline-none focus:border-[#0F5143]"
                           />
                           <datalist id="interest-suggestions">
                             {INTEREST_OPTIONS.map((opt) => (
@@ -603,6 +584,38 @@ export function GalleryNewsContactSection({
                     </form>
                   )}
                 </div>
+              </div>
+              <div className="lg:col-span-5 space-y-5">
+                <div className="pt-4 border-t border-white/15 space-y-3 text-xs text-white/75">
+                  <p>Phòng kinh doanh phân phối · Dự án Vinhomes Mỹ Lâm</p>
+                  <p>Hỗ trợ tham quan thực tế khu du lịch suối khoáng Mỹ Lâm.</p>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <a
+                      href={`tel:${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold font-mono-tabular transition-colors"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                      Gọi ngay {siteConfig.hotline && /\d/.test(siteConfig.hotline) ? siteConfig.hotline : '0355 279 669'}
+                    </a>
+                    <a
+                      href={`https://zalo.me/${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-white/20 hover:bg-white/10 text-white font-semibold transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
+                      Chat Zalo
+                    </a>
+                  </div>
+                </div>
+
+                <FinancialEstimatorCard
+                  onApplyToForm={(summary) => {
+                    setInterest(summary);
+                    setSubmittedLeadName(null);
+                    window.setTimeout(() => nameInputRef.current?.focus(), 40);
+                  }}
+                />
               </div>
             </div>
           </div>

@@ -1,5 +1,7 @@
 import type { SubdivisionId } from '../types/realEstate.ts';
 
+export const MY_LAM_HOME_TITLE = 'Vinhomes Mỹ Lâm | Đô thị nghỉ dưỡng khoáng nóng 540,25 ha tại Tuyên Quang';
+
 export interface MyLamHeadlineStat {
   value: string;
   label: string;

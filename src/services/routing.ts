@@ -1,3 +1,4 @@
+import { MY_LAM_HOME_TITLE } from '../data/myLamFacts.ts';
 import type { AdminTab, AppView, PartnerTab } from '../types/realEstate';
 
 export interface ResolvedAppRoute {
@@ -141,12 +142,13 @@ export function getRouteMetadata(
   view: AppView,
   adminTab: AdminTab = 'dashboard',
   partnerTab: PartnerTab = 'overview',
+  homeTitle?: string,
 ): RouteMetadata {
   const canonicalPath = buildPathForRoute(view, adminTab, partnerTab);
   switch (view) {
     case 'public':
       return {
-        title: 'Vinhomes Mỹ Lâm | Đô thị nghỉ dưỡng khoáng nóng 540,25 ha tại Tuyên Quang',
+        title: homeTitle?.trim() || MY_LAM_HOME_TITLE,
         description:
           'Đô thị nghỉ dưỡng khoáng nóng Vinhomes Mỹ Lâm quy mô 540,25 ha tại Tuyên Quang — nguồn khoáng nóng 63–65°C, 4 phân khu, Vinpearl Resort Tuyên Quang, VinWonders và sân golf 18 hố.',
         robots: 'index, follow',

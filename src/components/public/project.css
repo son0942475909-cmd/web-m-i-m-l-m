@@ -242,6 +242,28 @@ body:has(.ml-dialog[open]) { overflow: hidden; }
 .ml-header .ml-menu :focus-visible { outline-color: #825c1d; }
 
 
+/* Keep controls within reach on small screens, even with long Vietnamese labels. */
+@media (max-width: 639px) {
+  .ml-project :is(.ml-photo-filter, .ml-faq-topics, .ml-need-presets) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ml-project .ml-photo-filter { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ml-photo-filter button { grid-column: span 2; }
+  .ml-photo-filter button:nth-last-child(-n+2) { grid-column: span 3; }
+  .ml-faq-topics button:first-child { grid-column: 1 / -1; }
+  .ml-project :is(.ml-photo-filter, .ml-faq-topics, .ml-need-presets) button {
+    min-height: 44px;
+    height: 100%;
+    padding-inline: .25rem;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .ml-project #dang-ky .ml-need-presets button { font-size: .75rem; }
+  .ml-project #tu-van button[type="submit"] { width: 100%; }
+}
+
 /* Mobile project search and sign-in */
 .ml-access :is(h1, h2) {
   font: 600 clamp(2rem, 3.4vw, 3.375rem)/1.08 'Cormorant Garamond Variable', Georgia, serif;
@@ -545,6 +567,7 @@ body:has(.ml-dialog[open]) { overflow: hidden; }
   .ml-brand small { font-size: .56rem; }
   .ml-project main :is(a, button, select, input):not(.ml-tour *) { scroll-margin-block: 5rem 6rem; }
   .ml-contact { background: #fffcf5; }
+  .ml-project:has(#tu-van[data-visible="true"]) .ml-contact { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ml-project *, .ml-project *::before, .ml-project *::after {

@@ -66,7 +66,7 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    const meta = getRouteMetadata(view, adminTab, partnerTab);
+    const meta = getRouteMetadata(view, adminTab, partnerTab, siteConfig.seoTitle);
     document.title = meta.title;
     upsertMeta('meta[name="description"]', 'name', 'description', meta.description);
     upsertMeta('meta[name="robots"]', 'name', 'robots', meta.robots);
@@ -97,7 +97,7 @@ function AppShell() {
     const json = projectSchema(origin, showFaq);
     if (schema.textContent !== json) schema.textContent = json;
     if (!existing) document.head.appendChild(schema);
-  }, [view, adminTab, partnerTab, showFaq]);
+  }, [view, adminTab, partnerTab, showFaq, siteConfig.seoTitle]);
 
   useEffect(() => {
     return installDevtoolsGuard({ isInternalView });

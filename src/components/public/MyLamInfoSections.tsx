@@ -128,6 +128,7 @@ interface MyLamInfoSectionsProps {
   showAmenities?: boolean;
   showLegal?: boolean;
   showFaq?: boolean;
+  showContact?: boolean;
 }
 
 export function MyLamInfoSections({
@@ -135,6 +136,7 @@ export function MyLamInfoSections({
   showAmenities = true,
   showLegal = true,
   showFaq = true,
+  showContact = false,
 }: MyLamInfoSectionsProps) {
   const [openFaqIds, setOpenFaqIds] = useState<string[]>(
     MY_LAM_FAQS[0] ? [MY_LAM_FAQS[0].id] : [],
@@ -279,18 +281,17 @@ export function MyLamInfoSections({
           data-testid="section-hoi-dap"
           className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
             <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-28">
               <div className="space-y-3">
                 <p className="text-xs font-semibold tracking-[0.14em] text-[#8B6234]">
                   GIẢI ĐÁP THẮC MẮC PHỔ BIẾN
                 </p>
-                <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] leading-[1.12]">
+                <h2 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] text-balance leading-[1.12]">
                   Hỏi đáp về Vinhomes Mỹ Lâm
                 </h2>
                 <p className="text-sm text-[#45544E] leading-relaxed">
-                  {MY_LAM_FAQS.length} câu hỏi trọng tâm về quy mô, chủ đầu tư, nguồn khoáng nóng,
-                  pháp lý, hạ tầng kết nối và tình trạng mở bán hiện tại.
+                  Tra cứu {MY_LAM_FAQS.length} câu hỏi về dự án, pháp lý, tiện ích và thời điểm mở bán.
                 </p>
               </div>
 
@@ -304,7 +305,7 @@ export function MyLamInfoSections({
                   value={faqQuery}
                   onChange={(e) => setFaqQuery(e.target.value)}
                   aria-label="Tìm câu hỏi nhanh"
-                  placeholder="Tìm nhanh (vd: sân golf, mở bán, 63°C...)"
+                  placeholder="Tìm sân golf, mở bán…"
                   className="w-full h-11 pl-10 pr-9 text-base sm:text-sm bg-white border border-[#DFD7CC] rounded-xl focus:outline-none focus:border-[#1B4332]"
                 />
                 {faqQuery && (
@@ -320,7 +321,7 @@ export function MyLamInfoSections({
               </div>
 
               <div
-                className="flex flex-wrap gap-1.5"
+                className="ml-faq-topics flex flex-wrap gap-1.5"
                 role="group"
                 aria-label="Lọc câu hỏi theo chủ đề"
               >
@@ -344,10 +345,13 @@ export function MyLamInfoSections({
                 })}
               </div>
 
-              <div className="pt-1 flex items-center gap-2 text-xs font-semibold text-[#1B4332]">
-                <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Chưa thấy câu hỏi của bạn? Để lại yêu cầu ở form bên dưới.</span>
-              </div>
+              {showContact && (
+                <a href="#tu-van" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#1B4332] hover:underline">
+                  <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Gửi câu hỏi cho tư vấn viên
+                  <ArrowRight size={16} aria-hidden="true" />
+                </a>
+              )}
             </div>
 
             <div className="lg:col-span-8 space-y-3">

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { DEFAULT_SITE_CONFIG } from '../src/data/projectData.ts';
 import { MY_LAM_FAQS } from '../src/data/myLamFacts.ts';
 import { projectSchema } from '../src/services/projectSchema.ts';
 import { getRouteMetadata, resolveRouteFromLocation } from '../src/services/routing.ts';
@@ -48,4 +49,14 @@ test('Only the configured HTTP(S) origin is used in page metadata', () => {
   const html = pageDocument(home, meta, origin);
   assert.ok(html.includes('<title>A &amp; B &lt;place&gt;</title>'));
   assert.ok(html.includes('content="&quot;Mỹ Lâm&quot; &amp; &lt;x&gt;"'));
+});
+
+test('The default title is consistent and admin changes apply to the homepage alone', () => {
+  const title = 'Tiêu đề riêng của dự án';
+  assert.equal(getRouteMetadata('public').title, DEFAULT_SITE_CONFIG.seoTitle);
+  assert.equal(getRouteMetadata('public', 'dashboard', 'overview', '  ').title, DEFAULT_SITE_CONFIG.seoTitle);
+  assert.equal(getRouteMetadata('public', 'dashboard', 'overview', title).title, title);
+  for (const route of ['login', 'projects', 'admin'] as const) {
+    assert.equal(getRouteMetadata(route, 'dashboard', 'overview', title).title, getRouteMetadata(route).title);
+  }
 });

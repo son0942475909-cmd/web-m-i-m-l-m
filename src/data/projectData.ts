@@ -17,6 +17,7 @@ import type {
   UserAccountProfile,
 } from '../types/realEstate';
 import { MY_LAM_PHOTOS } from './myLamPhotos';
+import { MY_LAM_HOME_TITLE } from './myLamFacts';
 
 /** Phối cảnh minh họa cũ: chỉ dùng cho phân khu, tin mẫu và nơi chưa có ảnh thật. */
 export const PROJECT_IMAGES = {
@@ -167,7 +168,7 @@ export const SECTION_LABELS: Record<SiteSectionKey, string> = {
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   // Để trống tới khi có tên miền thật (Quản trị → Web → Tên miền).
   domain: '',
-  seoTitle: 'Vinhomes Mỹ Lâm | Đô thị nghỉ dưỡng khoáng nóng',
+  seoTitle: MY_LAM_HOME_TITLE,
   hotline: '0355 279 669',
   defaultAssignee: 'Nhân viên 1',
   accentTheme: 'forest',
