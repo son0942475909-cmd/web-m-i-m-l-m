@@ -14,7 +14,7 @@ interface HeroSectionProps {
   onSelectUnitForInquiry?: (label: string) => void;
 }
 
-export function HeroSection({
+export const HeroSection = React.memo(function HeroSection({
   showZones,
   showAmenities,
   showUnitSearch,
@@ -212,7 +212,7 @@ export function HeroSection({
       )}
     </>
   );
-}
+});
 
 export function HeadlineMetrics() {
   return (

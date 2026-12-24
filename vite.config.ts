@@ -2,18 +2,25 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
+import {pageDocument, siteOrigin} from './server/pageMetadata.ts';
+import {getRouteMetadata} from './src/services/routing.ts';
 import {imagetools} from 'vite-imagetools';
 import {cameraAvifSource, cameraSource, views} from './src/components/public/tour/itinerary.ts';
 
 const rootDir = import.meta.dirname;
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const origin = siteOrigin(loadEnv(mode, rootDir, 'SITE_ORIGIN').SITE_ORIGIN);
   return {
     plugins: [
       react(),
       tailwindcss(),
       imagetools(),
+      {
+        name: 'public-page-metadata',
+        transformIndexHtml: (html) => pageDocument(html, getRouteMetadata('public'), origin),
+      },
       {
         name: 'early-tour-image',
         transformIndexHtml() {

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ArrowUp, MessageCircle, PhoneCall } from 'lucide-react';
 import type { SiteSectionKey, SubdivisionId } from '../../types/realEstate';
 import {
@@ -18,6 +18,22 @@ import { GalleryNewsContactSection } from './GalleryNewsContactSection';
 export const PublicSite = memo(function PublicSite() {
   const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = usePublicSite();
   const [inventoryZone, setInventoryZone] = useState<SubdivisionId | 'ALL'>('ALL');
+
+  const visibleSections = useMemo(() => getVisibleOrderedSections(siteConfig).filter(
+    (key) => key !== 'news' || news.some((article) => article.published),
+  ), [siteConfig, news]);
+  const links = useMemo(() => projectLinks(visibleSections), [visibleSections]);
+  const showHeader = visibleSections.includes('header');
+  const showContact = visibleSections.includes('contact');
+  const showTourLinks = visibleSections.includes('hero') && visibleSections.includes('amenities');
+  // Bảng hàng mẫu: chỉ hiện khi quản trị bật mục "Bảng hàng mẫu tham khảo" (Quản trị → Web).
+  // Khi tắt, ẩn luôn ô tìm căn, dòng menu và dòng "Bảng hàng mẫu" trên thẻ phân khu.
+  const showSampleInventory = visibleSections.includes('products');
+  const heroFirst = visibleSections.find((key) => key !== 'header') === 'hero';
+
+  // Give the camera the first render on a fresh visit. Deep links and reordered pages
+  // mount their destinations immediately. React schedules the rest without a timer.
+  const showDetails = useDeferredValue(true, !heroFirst || Boolean(window.location.hash));
 
   // A shared section URL can arrive before React has mounted its fragment target.
   // Align it after fonts settle, unless the visitor has already started navigating.
@@ -41,19 +57,7 @@ export const PublicSite = memo(function PublicSite() {
       cancelAnimationFrame(frame);
       events.forEach((event) => window.removeEventListener(event, cancel));
     };
-  }, []);
-
-  const visibleSections = useMemo(() => getVisibleOrderedSections(siteConfig).filter(
-    (key) => key !== 'news' || news.some((article) => article.published),
-  ), [siteConfig, news]);
-  const links = useMemo(() => projectLinks(visibleSections), [visibleSections]);
-  const showHeader = visibleSections.includes('header');
-  const showContact = visibleSections.includes('contact');
-  const showTourLinks = visibleSections.includes('hero') && visibleSections.includes('amenities');
-  // Bảng hàng mẫu: chỉ hiện khi quản trị bật mục "Bảng hàng mẫu tham khảo" (Quản trị → Web).
-  // Khi tắt, ẩn luôn ô tìm căn, dòng menu và dòng "Bảng hàng mẫu" trên thẻ phân khu.
-  const showSampleInventory = visibleSections.includes('products');
-  const heroFirst = visibleSections.find((key) => key !== 'header') === 'hero';
+  }, [showDetails]);
 
   const hotlineDisplay =
     siteConfig.hotline && /\d/.test(siteConfig.hotline)
@@ -71,14 +75,14 @@ export const PublicSite = memo(function PublicSite() {
 
   const portalLinkLabel = activeRole ? getRoleLabel(activeRole) : 'Đăng nhập';
 
-  const handleSelectInterest = (label: string) => {
+  const handleSelectInterest = useCallback((label: string) => {
     setSelectedInterestPrefill(label);
     const form = document.getElementById('tu-van');
     if (!form) return;
     if (window.location.hash !== '#tu-van') history.pushState(null, '', '#tu-van');
     form.focus({ preventScroll: true });
     form.scrollIntoView({ behavior: 'instant', block: 'start' });
-  };
+  }, [setSelectedInterestPrefill]);
 
   const renderSection = (key: SiteSectionKey) => {
     switch (key) {
@@ -194,10 +198,12 @@ export const PublicSite = memo(function PublicSite() {
       )}
 
       <main id="noi-dung" className="flex-1" tabIndex={-1}>
-        {visibleSections.filter((key) => key !== 'header').map((key) => renderSection(key))}
+        {visibleSections
+          .filter((key) => key !== 'header' && (showDetails || key === 'hero'))
+          .map(renderSection)}
       </main>
 
-      <footer className="ml-footer">
+      <footer className="ml-footer" hidden={!showDetails}>
         <div className="ml-inner">
           <div className="ml-footer-top">
             <ProjectWordmark />

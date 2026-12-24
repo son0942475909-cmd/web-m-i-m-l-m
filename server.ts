@@ -19,7 +19,8 @@ import {
 } from './server/firewall.ts';
 import compression from 'compression';
 import { PublicLeadVault, type LeadSubmissionInput } from './server/leadsBackup.ts';
-import { isKnownAppPath } from './src/services/routing.ts';
+import { getRouteMetadata, isKnownAppPath, resolveRouteFromLocation } from './src/services/routing.ts';
+import { defaultOrigin, pageDocument, siteOrigin } from './server/pageMetadata.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -357,9 +358,11 @@ async function startServer() {
   });
 
   // Sitemap served from a single canonical origin (SITE_ORIGIN env var, never from untrusted Host headers)
-  const SITE_ORIGIN = (process.env.SITE_ORIGIN || 'https://vinhomesmylam.vn')
-    .trim()
-    .replace(/\/+$/, '');
+  const SITE_ORIGIN = siteOrigin(process.env.SITE_ORIGIN);
+  const robots = fs.readFileSync(path.resolve(ROOT_DIR, IS_PROD ? 'dist' : 'public', 'robots.txt'), 'utf8');
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').send(robots.replaceAll(defaultOrigin, SITE_ORIGIN));
+  });
   app.get('/sitemap.xml', (_req: Request, res: Response) => {
     const lastmod = '2026-12-23';
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -407,6 +410,23 @@ async function startServer() {
         maxAge: '30d',
       }),
     );
+    // Social preview crawlers often read just the first HTML response. Cache only known
+    // canonical routes, never arbitrary paths, query parameters or private user data.
+    const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    const pages = new Map<string, string>();
+    app.get('*', (req, res, next) => {
+      if (!isKnownAppPath(req.path)) return next();
+      const { view, tab, partnerTab } = resolveRouteFromLocation(req.path);
+      const meta = getRouteMetadata(view, tab, partnerTab);
+      let html = pages.get(meta.canonicalPath);
+      if (!html) {
+        html = pageDocument(template, meta, SITE_ORIGIN);
+        pages.set(meta.canonicalPath, html);
+      }
+      res.setHeader('Cache-Control', 'no-cache');
+      if (meta.robots.startsWith('noindex')) res.setHeader('X-Robots-Tag', meta.robots);
+      res.type('html').send(html);
+    });
     app.use(
       express.static(distDir, {
         maxAge: '1d',
@@ -417,21 +437,14 @@ async function startServer() {
         },
       }),
     );
-    app.get('*', (req, res) => {
-      // Địa chỉ sai (không phải "/" hay màn hình có thật như /du-an, /dang-nhap...):
-      // trả trang "Không tìm thấy" (dist/404.html) với mã 404 thật, thay vì trả trang chủ.
-      if (!isKnownAppPath(req.path)) {
-        res.status(404);
-        res.setHeader('Cache-Control', 'no-store');
-        res.sendFile(path.join(distDir, '404.html'), (err) => {
-          if (err && !res.headersSent) {
-            res.type('text/plain; charset=utf-8').send('404 - Không tìm thấy trang');
-          }
-        });
-        return;
-      }
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (_req, res) => {
+      res.status(404);
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(path.join(distDir, '404.html'), (err) => {
+        if (err && !res.headersSent) {
+          res.type('text/plain; charset=utf-8').send('404 - Không tìm thấy trang');
+        }
+      });
     });
   }
 

@@ -235,7 +235,9 @@ export function cameraSource(view: TourView, saveData: boolean, zoomed = false) 
   const width = Math.ceil(100 * scale);
   const height = Math.ceil(width * view.aspect);
   const crop = Math.ceil(height * (view.walking ? .81 : .69));
-  const mobile = `max(${width}vw, ${crop}svh)`;
+  // The overview is a distant panorama. Limit its initial mobile resolution,
+  // then request the full 2000px image on zoom. Ground-level scenes keep their detail.
+  const mobile = view.image === overview.image ? 'max(100vw, 65svh)' : `max(${width}vw, ${crop}svh)`;
   const sizes = zoomed ? '2000px'
     : `(max-width: 559px) ${mobile}, (max-width: 720px) and (min-height: 641px) ${mobile}, max(${width}vw, ${height}svh)`;
   return { src: view.image, srcSet, sizes };

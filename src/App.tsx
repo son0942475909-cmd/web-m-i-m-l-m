@@ -6,6 +6,7 @@ import { canAccessView } from './utils/realEstateLogic';
 import { installDevtoolsGuard } from './security/devtoolsGuard';
 import { installScreenGuard } from './security/screenGuard';
 import { getRouteMetadata } from './services/routing';
+import { projectSchema } from './services/projectSchema';
 import { captureSessionAttribution } from './utils/attribution';
 
 const OtherProjectsView = lazy(() =>
@@ -52,7 +53,8 @@ function upsertMeta(selector: string, attr: 'name' | 'property', key: string, co
 }
 
 function AppShell() {
-  const { view, adminTab, partnerTab, activeRole, currentProfile, user } = useSpringTown();
+  const { view, adminTab, partnerTab, activeRole, currentProfile, user, siteConfig } = useSpringTown();
+  const showFaq = siteConfig.sectionOrder.includes('faq') && !siteConfig.hiddenSections.includes('faq');
 
   const isInternalView =
     (view === 'admin' && canAccessView(activeRole, 'admin')) ||
@@ -69,16 +71,33 @@ function AppShell() {
     upsertMeta('meta[name="description"]', 'name', 'description', meta.description);
     upsertMeta('meta[name="robots"]', 'name', 'robots', meta.robots);
 
-    const canonicalUrl = `${window.location.origin}${meta.canonicalPath}`;
     let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonicalLink) {
       canonicalLink = document.createElement('link');
       canonicalLink.setAttribute('rel', 'canonical');
       document.head.appendChild(canonicalLink);
     }
+    const origin = canonicalLink.href ? new URL(canonicalLink.href).origin : window.location.origin;
+    const canonicalUrl = origin + meta.canonicalPath;
     canonicalLink.setAttribute('href', canonicalUrl);
     upsertMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
-  }, [view, adminTab, partnerTab]);
+    upsertMeta('meta[property="og:title"]', 'property', 'og:title', meta.title);
+    upsertMeta('meta[property="og:description"]', 'property', 'og:description', meta.description);
+    upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', meta.title);
+    upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', meta.description);
+
+    const existing = document.getElementById('project-schema');
+    if (view !== 'public') {
+      existing?.remove();
+      return;
+    }
+    const schema = existing ?? document.createElement('script');
+    schema.id = 'project-schema';
+    schema.setAttribute('type', 'application/ld+json');
+    const json = projectSchema(origin, showFaq);
+    if (schema.textContent !== json) schema.textContent = json;
+    if (!existing) document.head.appendChild(schema);
+  }, [view, adminTab, partnerTab, showFaq]);
 
   useEffect(() => {
     return installDevtoolsGuard({ isInternalView });
