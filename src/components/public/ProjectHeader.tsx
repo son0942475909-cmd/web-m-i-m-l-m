@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUpRight, Menu, Phone, UserRound, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Menu, Moon, Phone, Sun, UserRound, X } from 'lucide-react';
 import type { SiteSectionKey } from '../../types/realEstate';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
+import type { PublicThemeMode } from '../../hooks/usePublicTheme';
 
 const destinations = {
   hero: ['tim-can', 'Tìm căn mẫu'],
@@ -37,6 +38,10 @@ interface ProjectHeaderProps {
   account: string;
   onAccount: () => void;
   onProjects: () => void;
+  themeMode?: PublicThemeMode;
+  isNight?: boolean;
+  onToggleTheme?: () => void;
+  onSelectThemeMode?: (mode: PublicThemeMode) => void;
 }
 
 export function ProjectWordmark({
@@ -98,6 +103,10 @@ export function ProjectHeader({
   account,
   onAccount,
   onProjects,
+  themeMode = 'auto',
+  isNight = false,
+  onToggleTheme,
+  onSelectThemeMode,
 }: ProjectHeaderProps) {
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -166,6 +175,35 @@ export function ProjectHeader({
               Tổng quan <ArrowDown size={14} aria-hidden="true" />
             </a>
           )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              data-testid="header-theme-toggle"
+              data-night={isNight}
+              onClick={onToggleTheme}
+              aria-label={
+                isNight
+                  ? 'Chuyển sang giao diện Ban ngày'
+                  : 'Chuyển sang giao diện Ban đêm khoáng nóng'
+              }
+              title={
+                themeMode === 'auto'
+                  ? `Tự động theo giờ (${isNight ? 'Đêm' : 'Ngày'}) · Nhấn để chuyển`
+                  : isNight
+                    ? 'Đang xem chế độ Đêm · Nhấn để sang Ngày'
+                    : 'Đang xem chế độ Ngày · Nhấn để sang Đêm'
+              }
+              className="ml-theme-toggle"
+            >
+              {isNight ? (
+                <Moon size={14} aria-hidden="true" />
+              ) : (
+                <Sun size={14} aria-hidden="true" />
+              )}
+              <span className="ml-theme-label">{isNight ? 'Đêm' : 'Ngày'}</span>
+              {themeMode === 'auto' && <span className="ml-theme-auto-dot hidden sm:inline">Auto</span>}
+            </button>
+          )}
           <a href={`tel:${digits}`} data-testid="header-hotline" className="ml-hotline">
             <Phone size={16} aria-hidden="true" />
             {hotline}
@@ -224,6 +262,36 @@ export function ProjectHeader({
               <X aria-hidden="true" />
             </button>
           </div>
+          {onSelectThemeMode && (
+            <div className="mt-4 pt-3 border-t border-current/15 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-75">
+                Không gian hiển thị
+              </p>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Chọn chế độ Ngày Đêm">
+                {(
+                  [
+                    { id: 'light', label: 'Ngày' },
+                    { id: 'dark', label: 'Đêm' },
+                    { id: 'auto', label: 'Tự động' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={themeMode === opt.id}
+                    onClick={() => onSelectThemeMode(opt.id)}
+                    className={`min-h-10 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      themeMode === opt.id
+                        ? 'bg-[#1B4332] text-[#F4D598] border-[#1B4332]'
+                        : 'border-current/20 opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <nav aria-label="Menu dự án">
             {showTour && (
               <a href="#tham-quan" onClick={close}>

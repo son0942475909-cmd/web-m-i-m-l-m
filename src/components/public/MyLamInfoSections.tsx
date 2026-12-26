@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { cardSources } from './photoDelivery';
 import { stops, stopLink, viewsAt } from './tour/itinerary';
+import { resolveThemedPhoto } from '../../data/myLamNightPhotos';
 import { SmoothImage } from '../shared/SmoothImage';
 import {
   AlertCircle,
@@ -12,6 +13,7 @@ import {
   Clock,
   FileCheck2,
   HelpCircle,
+  Moon,
   Search,
   ShieldCheck,
   X,
@@ -35,16 +37,19 @@ function jumpToTour(event: React.MouseEvent<HTMLAnchorElement>) {
   stage?.scrollIntoView({ behavior: 'instant' });
 }
 
-function AmenityExplorer({ showTour }: { showTour: boolean }) {
+function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isNight?: boolean }) {
   const [active, setActive] = useState(MY_LAM_AMENITIES[0]);
   const scene = stops.find((stop) => stop.amenity?.id === active.id);
   const angleCount = scene ? viewsAt(scene).length : 0;
   const visit = showTour && scene ? stopLink(scene) : undefined;
-  const picture = scene && (
+  const themedPhoto = scene
+    ? resolveThemedPhoto(scene.image, isNight, cardSources(scene.image))
+    : null;
+  const picture = scene && themedPhoto && (
     <SmoothImage
-      key={scene.image}
-      src={scene.image}
-      srcSet={cardSources(scene.image)}
+      key={themedPhoto.src}
+      src={themedPhoto.src}
+      srcSet={themedPhoto.srcSet}
       sizes="(max-width: 760px) 100vw, (max-width: 1330px) 55vw, 720px"
       alt={scene.alt}
       fallbackLabel={active.name}
@@ -91,6 +96,12 @@ function AmenityExplorer({ showTour }: { showTour: boolean }) {
           <article id="amenity-details" aria-live="polite" aria-atomic="true">
             {scene && (
               <figure className="ml-photo shadow-[var(--shadow-card)]">
+                {themedPhoto?.isDedicatedNight && (
+                  <span className="ml-night-badge">
+                    <Moon size={11} aria-hidden="true" />
+                    Cảnh đêm
+                  </span>
+                )}
                 {visit ? (
                   <a
                     href={visit}
@@ -101,7 +112,11 @@ function AmenityExplorer({ showTour }: { showTour: boolean }) {
                   </a>
                 ) : picture}
                 <figcaption>
-                  {scene.visual === 'anh-chup' ? 'Ảnh chụp · SSM Group' : 'Phối cảnh minh họa'}
+                  {themedPhoto?.isDedicatedNight
+                    ? 'Phối cảnh đêm · @nighttime'
+                    : scene.visual === 'anh-chup'
+                      ? 'Ảnh chụp · SSM Group'
+                      : 'Phối cảnh minh họa'}
                 </figcaption>
               </figure>
             )}
@@ -139,6 +154,7 @@ interface MyLamInfoSectionsProps {
   showLegal?: boolean;
   showFaq?: boolean;
   showContact?: boolean;
+  isNight?: boolean;
 }
 
 export function MyLamInfoSections({
@@ -147,6 +163,7 @@ export function MyLamInfoSections({
   showLegal = true,
   showFaq = true,
   showContact = false,
+  isNight = false,
 }: MyLamInfoSectionsProps) {
   const [openFaqIds, setOpenFaqIds] = useState<string[]>(
     MY_LAM_FAQS[0] ? [MY_LAM_FAQS[0].id] : [],
@@ -180,7 +197,7 @@ export function MyLamInfoSections({
   return (
     <>
       {/* 1. TIỆN ÍCH (#tien-ich) */}
-      {showAmenities && <AmenityExplorer showTour={showTour} />}
+      {showAmenities && <AmenityExplorer showTour={showTour} isNight={isNight} />}
 
       {/* 2. PHÁP LÝ & TIẾN ĐỘ (#phap-ly) */}
       {showLegal && (

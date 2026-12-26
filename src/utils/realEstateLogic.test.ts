@@ -619,3 +619,91 @@ test('filterMyLamFaqs supports accentless search and topic filtering across all 
   assert.equal(topicCounts, MY_LAM_FAQS.length);
 });
 
+test('buyer advisor recommender maps goals and equity to appropriate Vinhomes My Lam subdivisions', async () => {
+  const { recommendSubdivisionForBuyer, formatAdvisorConsultSummary } = await import(
+    './financialEstimate'
+  );
+
+  const resortHigh = recommendSubdivisionForBuyer({
+    goal: 'nghi-duong',
+    propertyPriceBillion: 16,
+    equityPercent: 35,
+  });
+  assert.equal(resortHigh.primaryZone, 'A');
+
+  const resortMid = recommendSubdivisionForBuyer({
+    goal: 'nghi-duong',
+    propertyPriceBillion: 8,
+    equityPercent: 30,
+  });
+  assert.equal(resortMid.primaryZone, 'B');
+
+  const rentalEntry = recommendSubdivisionForBuyer({
+    goal: 'cho-thue',
+    propertyPriceBillion: 8,
+    equityPercent: 30,
+  });
+  assert.equal(rentalEntry.primaryZone, 'D');
+
+  const legacyHigh = recommendSubdivisionForBuyer({
+    goal: 'tich-san',
+    propertyPriceBillion: 15,
+    equityPercent: 40,
+  });
+  assert.equal(legacyHigh.primaryZone, 'C');
+
+  const summary = formatAdvisorConsultSummary({
+    goal: 'nghi-duong',
+    zone: resortMid.primaryZone,
+    priceBillion: 8,
+    equityPercent: 30,
+    loanYears: 20,
+    monthlyAnnuityMillion: 48.6,
+  });
+  assert.ok(summary.length <= 145);
+  assert.equal(
+    validateLeadInput({ fullName: 'Nguyễn Minh Anh', phone: '0912345678', interest: summary }).valid,
+    true,
+  );
+});
+
+test('buildIllustrativePaymentSchedule sums strictly to 100% and balances equity/loan totals', async () => {
+  const { buildIllustrativePaymentSchedule } = await import('./financialEstimate');
+
+  const schedule = buildIllustrativePaymentSchedule({
+    propertyPriceBillion: 12,
+    equityPercent: 35,
+  });
+  assert.equal(schedule.length, 5);
+  assert.equal(
+    schedule.reduce((acc, s) => acc + s.percent, 0),
+    100,
+  );
+  const totalAmount = schedule.reduce((acc, s) => acc + s.amountMillion, 0);
+  const totalEquity = schedule.reduce((acc, s) => acc + s.equityMillion, 0);
+  const totalLoan = schedule.reduce((acc, s) => acc + s.loanMillion, 0);
+
+  assert.equal(Math.round(totalAmount), 12000);
+  assert.equal(Math.round(totalEquity), 4200);
+  assert.equal(Math.round(totalLoan), 7800);
+});
+
+test('nighttime photo assets all exist on disk and map cleanly without touching MY_LAM_PHOTOS', async () => {
+  const { existsSync } = await import('node:fs');
+  const { ALL_NIGHT_ASSET_PATHS, resolveThemedPhoto } = await import('../data/myLamNightPhotos');
+  const { MY_LAM_PHOTOS } = await import('../data/myLamPhotos');
+
+  for (const relPath of ALL_NIGHT_ASSET_PATHS) {
+    assert.ok(existsSync('.' + relPath), `Missing night asset: ${relPath}`);
+  }
+
+  const dayOverview = resolveThemedPhoto(MY_LAM_PHOTOS.overview.src, false);
+  assert.equal(dayOverview.src, MY_LAM_PHOTOS.overview.src);
+  assert.equal(dayOverview.isDedicatedNight, false);
+
+  const nightOverview = resolveThemedPhoto(MY_LAM_PHOTOS.overview.src, true);
+  assert.equal(nightOverview.isDedicatedNight, true);
+  assert.match(nightOverview.src, /overview-night-1600\.webp$/);
+});
+
+

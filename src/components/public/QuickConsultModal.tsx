@@ -14,6 +14,8 @@ interface QuickConsultModalProps {
   interest: string | null;
   /** Visible project / product name in the modal heading. */
   title: string;
+  /** Optional exported bullet details from the AI unit & cashflow advisor. */
+  details?: string[];
   hotlineDisplay: string;
   hotlineDigits: string;
   onClose: () => void;
@@ -28,6 +30,7 @@ interface QuickConsultModalProps {
 export function QuickConsultModal({
   interest,
   title,
+  details,
   hotlineDisplay,
   hotlineDigits,
   onClose,
@@ -213,9 +216,21 @@ export function QuickConsultModal({
               />
             </div>
 
-            <p className="text-[11px] text-[#5E6B64] bg-[#F9F6F2] rounded-lg px-3 py-2">
-              Quan tâm: <span className="font-semibold text-[#17221E]">{interest}</span>
-            </p>
+            <div className="text-[11px] text-[#5E6B64] bg-[#F9F6F2] rounded-lg px-3 py-2 space-y-1.5" data-testid="quick-consult-summary">
+              <p>
+                Quan tâm: <span className="font-semibold text-[#17221E]">{interest}</span>
+              </p>
+              {details && details.length > 0 && (
+                <ul className="space-y-1 pt-1 border-t border-[#E6DFD6] text-[#2B3A34]">
+                  {details.map((line) => (
+                    <li key={line} className="flex items-start gap-1.5">
+                      <span className="text-[#1B4332] font-bold" aria-hidden="true">•</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
             {formError && (
               <p className="text-xs text-[#B42318]" role="alert">

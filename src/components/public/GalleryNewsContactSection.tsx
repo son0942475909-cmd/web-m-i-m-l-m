@@ -12,7 +12,7 @@ import {
 } from '../../utils/clientSecurity';
 import { usePublicSite } from '../../services/store';
 import { ProjectDialog } from './ProjectDialog';
-import { FinancialEstimatorCard } from './FinancialEstimatorCard';
+import { FinancialEstimatorCard, type AdvisorConsultPayload } from './FinancialEstimatorCard';
 import { SmoothImage } from '../shared/SmoothImage';
 
 const GALLERY_FIRST_COUNT = 8;
@@ -23,6 +23,7 @@ interface GalleryNewsContactSectionProps {
   canInquire?: boolean;
   showNews: boolean;
   showContact: boolean;
+  onOpenQuickConsult?: (payload: AdvisorConsultPayload) => void;
 }
 
 const INTEREST_OPTIONS = [
@@ -47,6 +48,7 @@ export function GalleryNewsContactSection({
   canInquire,
   showNews,
   showContact,
+  onOpenQuickConsult,
 }: GalleryNewsContactSectionProps) {
   const {
     news,
@@ -635,11 +637,13 @@ export function GalleryNewsContactSection({
                 </div>
 
                 <FinancialEstimatorCard
+                  defaultOpen
                   onApplyToForm={(summary) => {
                     setInterest(summary);
                     setSubmittedLeadName(null);
                     window.setTimeout(() => nameInputRef.current?.focus(), 40);
                   }}
+                  onOpenQuickConsult={onOpenQuickConsult}
                 />
               </div>
             </div>

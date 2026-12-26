@@ -15,6 +15,8 @@ interface KuulaViewerProps {
   stop: Stop;
   onClose: () => void;
   onExplore?: (stop: Stop) => void;
+  initialSceneId?: (typeof KUULA_SCENES)[keyof typeof KUULA_SCENES];
+  contextTitle?: string;
 }
 
 function Panorama({ id }: { id: NonNullable<Stop['kuula']> }) {
@@ -44,9 +46,9 @@ function Panorama({ id }: { id: NonNullable<Stop['kuula']> }) {
 }
 
 // Cross-origin navigation belongs to Kuula. Buttons select the starting panorama.
-export function KuulaViewer({ stop, onClose, onExplore }: KuulaViewerProps) {
+export function KuulaViewer({ stop, onClose, onExplore, initialSceneId, contextTitle }: KuulaViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [id, setId] = useState(stop.kuula ?? KUULA_SCENES.hills);
+  const [id, setId] = useState(initialSceneId ?? stop.kuula ?? KUULA_SCENES.hills);
   const destination = flycams.find((cam) => cam.id === id)!.destination;
   const point = stops.find((item) => item.id === destination)!;
   const [restart, setRestart] = useState(0);
@@ -62,7 +64,7 @@ export function KuulaViewer({ stop, onClose, onExplore }: KuulaViewerProps) {
         <button type="button" aria-label="Đóng tour 360°" onClick={close}>
           <X aria-hidden="true" size={20} /> <span>Đóng</span>
         </button>
-        <strong>Mỹ Lâm · 360°</strong>
+        <strong>{contextTitle || 'Mỹ Lâm · 360°'}</strong>
         <button type="button" onClick={() => setRestart((version) => version + 1)}>
           <RotateCcw size={16} aria-hidden="true" /> Tải lại
         </button>

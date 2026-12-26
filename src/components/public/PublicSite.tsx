@@ -1,5 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { ArrowUp, MessageCircle, PhoneCall } from 'lucide-react';
+import { ArrowUp, Calculator, MessageCircle, PhoneCall, ScanLine, Send, X } from 'lucide-react';
 import type { SiteSectionKey, SubdivisionId } from '../../types/realEstate';
 import {
   getRoleLabel,
@@ -7,6 +7,7 @@ import {
   resolvePortalViewForRole,
 } from '../../utils/realEstateLogic';
 import { usePublicSite } from '../../services/store';
+import { usePublicTheme } from '../../hooks/usePublicTheme';
 import { ProjectHeader, ProjectWordmark, projectLinks } from './ProjectHeader';
 import './project.css';
 import { HeroSection, HeadlineMetrics } from './HeroSection';
@@ -14,10 +15,19 @@ import { OverviewLocationSection } from './OverviewLocationSection';
 import { SubdivisionsProductsSection } from './SubdivisionsProductsSection';
 import { MyLamInfoSections } from './MyLamInfoSections';
 import { GalleryNewsContactSection } from './GalleryNewsContactSection';
+import { FinancialEstimatorCard, type AdvisorConsultPayload } from './FinancialEstimatorCard';
+import { QuickConsultModal } from './QuickConsultModal';
+import { ProjectDialog } from './ProjectDialog';
+import { KuulaViewer } from './tour/KuulaViewer';
+import { overview } from './tour/itinerary';
 
 export const PublicSite = memo(function PublicSite() {
   const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = usePublicSite();
+  const { mode: themeMode, isNight, setMode: setThemeMode, toggleDayNight } = usePublicTheme();
   const [inventoryZone, setInventoryZone] = useState<SubdivisionId | 'ALL'>('ALL');
+  const [mobileEstimatorOpen, setMobileEstimatorOpen] = useState(false);
+  const [quick360Open, setQuick360Open] = useState(false);
+  const [quickConsult, setQuickConsult] = useState<AdvisorConsultPayload | null>(null);
 
   const visibleSections = useMemo(() => getVisibleOrderedSections(siteConfig).filter(
     (key) => key !== 'news' || news.some((article) => article.published),
@@ -84,6 +94,11 @@ export const PublicSite = memo(function PublicSite() {
     form.scrollIntoView({ behavior: 'instant', block: 'start' });
   }, [setSelectedInterestPrefill]);
 
+  const handleOpenQuickConsult = useCallback((payload: AdvisorConsultPayload) => {
+    setMobileEstimatorOpen(false);
+    setQuickConsult(payload);
+  }, []);
+
   const renderSection = (key: SiteSectionKey) => {
     switch (key) {
       case 'hero':
@@ -94,6 +109,8 @@ export const PublicSite = memo(function PublicSite() {
             showZones={visibleSections.includes('subdivisions')}
             showUnitSearch={showSampleInventory}
             onSelectUnitForInquiry={showContact ? handleSelectInterest : undefined}
+            isNight={isNight}
+            onSelectThemeMode={(mode) => setThemeMode(mode)}
           />
         );
       case 'metrics':
@@ -111,6 +128,7 @@ export const PublicSite = memo(function PublicSite() {
             selectedSubdivision={inventoryZone}
             setSelectedSubdivision={showSampleInventory ? setInventoryZone : undefined}
             onSelectInterest={showContact ? handleSelectInterest : undefined}
+            isNight={isNight}
           />
         );
       case 'amenities':
@@ -121,6 +139,7 @@ export const PublicSite = memo(function PublicSite() {
             showTour={visibleSections.includes('hero')}
             showLegal={false}
             showFaq={false}
+            isNight={isNight}
           />
         );
       case 'legal':
@@ -136,6 +155,7 @@ export const PublicSite = memo(function PublicSite() {
             selectedSubdivision={inventoryZone}
             setSelectedSubdivision={setInventoryZone}
             onSelectInterest={showContact ? handleSelectInterest : undefined}
+            isNight={isNight}
           />
         );
       case 'gallery':
@@ -169,6 +189,7 @@ export const PublicSite = memo(function PublicSite() {
             showGallery={false}
             showNews={false}
             showContact={true}
+            onOpenQuickConsult={handleOpenQuickConsult}
           />
         );
       default:
@@ -182,6 +203,7 @@ export const PublicSite = memo(function PublicSite() {
       className="ml-project min-h-screen flex flex-col text-[#17221E] overflow-x-clip"
       data-hero-first={heroFirst}
       data-header={showHeader}
+      data-public-theme={isNight ? 'dark' : 'light'}
     >
       <a className="ml-skip" href="#noi-dung">Đến nội dung chính</a>
       {showHeader && (
@@ -194,6 +216,10 @@ export const PublicSite = memo(function PublicSite() {
           account={portalLinkLabel}
           onAccount={handlePortalShortcut}
           onProjects={() => navigate('projects')}
+          themeMode={themeMode}
+          isNight={isNight}
+          onToggleTheme={toggleDayNight}
+          onSelectThemeMode={setThemeMode}
         />
       )}
 
@@ -233,28 +259,59 @@ export const PublicSite = memo(function PublicSite() {
         </div>
       </footer>
 
-      {/* Mobile contact bar and desktop shortcuts */}
+      {/* Mobile Sticky Action Bar (Tính vay · Xem 360° · Nhận bảng giá) & Desktop floating shortcuts */}
       <div
         role="region"
-        className="ml-contact fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-2 bg-white/95 backdrop-blur-md border-t border-[#DFD7CC] p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none"
-        aria-label="Liên hệ nhanh"
+        className="ml-contact fixed bottom-0 inset-x-0 z-40 grid grid-cols-3 gap-2 bg-white/95 backdrop-blur-md border-t border-[#DFD7CC] px-3 py-2.5 pb-[calc(.625rem+env(safe-area-inset-bottom))] sm:flex sm:inset-x-auto sm:right-5 sm:bottom-5 sm:flex-col sm:items-end sm:p-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none"
+        aria-label="Hành động nhanh"
         data-testid="floating-contact-actions"
       >
+        {/* Mobile 3 high-conversion actions */}
+        <button
+          type="button"
+          data-testid="mobile-action-loan"
+          onClick={() => setMobileEstimatorOpen(true)}
+          className="sm:hidden min-h-11 px-2 rounded-full border border-[#C7D9CF] bg-[#EDF4F0] text-[#1B4332] text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Tính vay</span>
+        </button>
+        <button
+          type="button"
+          data-testid="mobile-action-360"
+          onClick={() => setQuick360Open(true)}
+          className="sm:hidden min-h-11 px-2 rounded-full border border-[#DFD7CC] bg-[#FAF8F4] text-[#12201C] text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <ScanLine className="w-3.5 h-3.5 text-[#805C29] shrink-0" aria-hidden="true" />
+          <span className="truncate">Xem 360°</span>
+        </button>
+        <button
+          type="button"
+          data-testid="mobile-action-price"
+          onClick={() =>
+            setQuickConsult({
+              title: 'Nhận bảng giá & chính sách dự kiến',
+              interest: 'Nhận thông tin bảng giá & chính sách mở bán Vinhomes Mỹ Lâm',
+              details: [
+                'Dự án hiện chưa công bố giá bán chính thức.',
+                'Đăng ký để nhận thông báo sớm nhất từ đơn vị phân phối.',
+              ],
+            })
+          }
+          className="sm:hidden min-h-11 px-2.5 rounded-full bg-[#F4D598] text-[#0C2925] text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Bảng giá</span>
+        </button>
+
+        {/* Desktop floating contact shortcuts */}
         <BackToTop />
-        {showContact && (
-          <a
-            href="#dang-ky"
-            className="sm:hidden flex-1 text-center py-3 rounded-full bg-[#F4D598] text-[#0C2925] font-semibold text-sm shadow-sm active:scale-[0.98] transition-transform"
-          >
-            Nhận tư vấn
-          </a>
-        )}
         <a
           href={`https://zalo.me/${hotlineDigits}`}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Chat Zalo ${hotlineDisplay}`}
-          className="h-11 px-4 rounded-full bg-white border border-[#D4A373] text-[#1B4332] shadow-[var(--shadow-floating)] hover:bg-[#FAF7F2] hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center gap-2 text-xs font-bold transition-all"
+          className="hidden sm:inline-flex h-11 px-4 rounded-full bg-white border border-[#D4A373] text-[#1B4332] shadow-[var(--shadow-floating)] hover:bg-[#FAF7F2] hover:-translate-y-0.5 active:translate-y-0 items-center gap-2 text-xs font-bold transition-all"
         >
           <MessageCircle className="w-4 h-4 text-[#1B4332]" aria-hidden="true" />
           <span>Zalo</span>
@@ -262,13 +319,70 @@ export const PublicSite = memo(function PublicSite() {
         <a
           href={`tel:${hotlineDigits}`}
           aria-label={`Gọi hotline ${hotlineDisplay}`}
-          className="h-11 px-4 rounded-full text-white shadow-[var(--shadow-floating)] inline-flex items-center gap-2 text-xs font-bold transition-all hover:opacity-95 hover:-translate-y-0.5 active:translate-y-0"
+          className="hidden sm:inline-flex h-11 px-4 rounded-full text-white shadow-[var(--shadow-floating)] items-center gap-2 text-xs font-bold transition-all hover:opacity-95 hover:-translate-y-0.5 active:translate-y-0"
           style={{ backgroundColor: 'var(--accent-primary)' }}
         >
           <PhoneCall className="w-4 h-4 text-[#D4A373]" aria-hidden="true" />
           <span className="font-mono-tabular">Gọi</span>
         </a>
       </div>
+
+      {/* In-place Mobile Financial & Unit Advisor Modal */}
+      {mobileEstimatorOpen && (
+        <ProjectDialog
+          className="bg-[#0D1915]/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          aria-label="Trợ lý chọn căn và tính vay"
+          onDismiss={() => setMobileEstimatorOpen(false)}
+        >
+          <div
+            className={`w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92dvh] overflow-y-auto p-4 sm:p-5 space-y-3 shadow-2xl border ${
+              isNight
+                ? 'bg-[#0D211C] border-[#26463C] text-[#F3EFE6]'
+                : 'bg-white border-[#DFD7CC] text-[#17221E]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-bold">
+                Trợ lý chọn căn &amp; dòng tiền
+              </h2>
+              <button
+                type="button"
+                aria-label="Đóng công cụ tính vay"
+                onClick={() => setMobileEstimatorOpen(false)}
+                className={`p-2 rounded-lg cursor-pointer ${
+                  isNight ? 'text-[#C3D2CB] hover:bg-white/10' : 'text-[#52605A] hover:bg-[#F4EFEA]'
+                }`}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <FinancialEstimatorCard
+              defaultOpen
+              variant={isNight ? 'dark' : 'light'}
+              onOpenQuickConsult={handleOpenQuickConsult}
+            />
+          </div>
+        </ProjectDialog>
+      )}
+
+      {/* In-place Quick 360° Flycam Modal */}
+      {quick360Open && (
+        <KuulaViewer
+          stop={overview}
+          contextTitle="Flycam 360° · Vinhomes Mỹ Lâm"
+          onClose={() => setQuick360Open(false)}
+        />
+      )}
+
+      {/* Shared QuickConsultModal for exported AI advisor proposals & mobile "Bảng giá" */}
+      <QuickConsultModal
+        interest={quickConsult?.interest ?? null}
+        title={quickConsult?.title ?? ''}
+        details={quickConsult?.details}
+        hotlineDisplay={hotlineDisplay}
+        hotlineDigits={hotlineDigits}
+        onClose={() => setQuickConsult(null)}
+      />
     </div>
   );
 });

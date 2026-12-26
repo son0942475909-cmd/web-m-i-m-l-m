@@ -12,6 +12,8 @@ interface HeroSectionProps {
   /** Ô tìm căn dùng bảng hàng mẫu: ẩn khi quản trị tắt mục "Bảng hàng mẫu tham khảo". */
   showUnitSearch: boolean;
   onSelectUnitForInquiry?: (label: string) => void;
+  isNight?: boolean;
+  onSelectThemeMode?: (mode: 'light' | 'dark') => void;
 }
 
 export const HeroSection = React.memo(function HeroSection({
@@ -19,6 +21,8 @@ export const HeroSection = React.memo(function HeroSection({
   showAmenities,
   showUnitSearch,
   onSelectUnitForInquiry,
+  isNight = false,
+  onSelectThemeMode,
 }: HeroSectionProps) {
   const { units } = usePublicSite();
   const [subdivision, setSubdivision] = useState<SubdivisionId | 'ALL'>('ALL');
@@ -43,6 +47,8 @@ export const HeroSection = React.memo(function HeroSection({
         showZones={showZones}
         showUnitSearch={showUnitSearch}
         onInquiry={onSelectUnitForInquiry}
+        isNight={isNight}
+        onSelectThemeMode={onSelectThemeMode}
       />
       {showUnitSearch && (
       <section id="tim-can" tabIndex={-1} className="ml-search">

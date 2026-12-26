@@ -357,6 +357,68 @@ async function startServer() {
     }
   });
 
+  // Public rate-limited AI Buyer Advisor (uses @google/genai when configured, falls back cleanly otherwise)
+  const publicAdvisorQuota = new AiQuotaLimiter({ perMinute: 8, perDay: 60 });
+  app.post('/api/ai/buyer-advisor', async (req, res) => {
+    const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
+    const quota = publicAdvisorQuota.checkAndConsume(`public-advisor:${ip}`);
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: quota.reason || 'Bạn đã hỏi quá nhanh, vui lòng thử lại sau ít phút.',
+      });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const goalRaw = String(body.goal ?? 'nghi-duong');
+    const goal =
+      goalRaw === 'cho-thue' || goalRaw === 'tich-san' ? goalRaw : 'nghi-duong';
+    const priceBillion = Math.min(50, Math.max(3, Number(body.propertyPriceBillion) || 8));
+    const equityPercent = Math.min(90, Math.max(10, Number(body.equityPercent) || 30));
+    const loanYears = Math.min(30, Math.max(5, Math.round(Number(body.loanYears) || 20)));
+    const annualRate = Math.min(20, Math.max(0, Number(body.annualRatePercent) || 8.5));
+    const zoneRaw = String(body.recommendedZone ?? 'B').toUpperCase();
+    const zone = ['A', 'B', 'C', 'D'].includes(zoneRaw) ? zoneRaw : 'B';
+
+    const goalLabel =
+      goal === 'cho-thue'
+        ? 'Đầu tư khai thác lưu trú'
+        : goal === 'tich-san'
+          ? 'Tích sản dài hạn'
+          : 'Nghỉ dưỡng & Khoáng nóng';
+    const equityBillion = Math.round(priceBillion * (equityPercent / 100) * 100) / 100;
+    const loanBillion = Math.round((priceBillion - equityBillion) * 100) / 100;
+
+    const fallbackAnswer = [
+      `• Phân khu ưu tiên (Khu ${zone}): Phù hợp mục tiêu "${goalLabel}" với ngân sách dự kiến ~${priceBillion} tỷ (vốn tự có ${equityPercent}% ≈ ${equityBillion} tỷ).`,
+      `• Quản trị dòng tiền: Phần vay dự kiến ~${loanBillion} tỷ trong ${loanYears} năm (${annualRate}%/năm); nên giữ quỹ dự phòng lãi suất 6–12 tháng khi dự án chưa công bố chính sách ưu đãi chính thức.`,
+      `• Bước tiếp theo: Đăng ký nhận thông báo khi chủ đầu tư (Công ty CP ĐTXD Thái Sơn) công bố bảng hàng & tiến độ thanh toán chuẩn.`,
+    ].join('\n');
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.json({ answer: fallbackAnswer, source: 'fallback' });
+    }
+
+    try {
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: `Khách hàng quan tâm Vinhomes Mỹ Lâm (Tuyên Quang) với thông số tham khảo: mục tiêu "${goalLabel}", ngân sách ~${priceBillion} tỷ VNĐ, vốn tự có ${equityPercent}% (~${equityBillion} tỷ), vay ${loanBillion} tỷ trong ${loanYears} năm ở mức lãi suất giả định ${annualRate}%/năm. Phân khu đang đề xuất: Khu ${zone}. Hãy đưa ra 3 gạch đầu dòng ngắn gọn (dưới 110 từ, tiếng Việt) về: (1) Vì sao phân khu ${zone} phù hợp, (2) Lưu ý an toàn dòng tiền, (3) Việc cần kiểm tra trước khi xuống tiền (nhắc rõ dự án chưa mở bán chính thức).`,
+        config: {
+          systemInstruction:
+            'Bạn là trợ lý tư vấn tài chính & quy hoạch cho website giới thiệu Vinhomes Mỹ Lâm (540,25 ha, 4 phân khu A ven hồ / B núi rừng & Onsen / C đồi & sân golf 18 hố ~109 ha / D cửa ngõ QL37). Luôn trung thực: chủ đầu tư chưa công bố bảng giá chính thức, mọi số liệu vay là ước tính tham khảo. Trả lời đúng 3 gạch đầu dòng ngắn gọn, không dùng markdown đậm thừa.',
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+      const answer = (response.text ?? '').trim();
+      return res.json({
+        answer: answer || fallbackAnswer,
+        source: answer ? 'gemini' : 'fallback',
+      });
+    } catch {
+      return res.json({ answer: fallbackAnswer, source: 'fallback' });
+    }
+  });
+
   // Sitemap served from a single canonical origin (SITE_ORIGIN env var, never from untrusted Host headers)
   const SITE_ORIGIN = siteOrigin(process.env.SITE_ORIGIN);
   const robots = fs.readFileSync(path.resolve(ROOT_DIR, IS_PROD ? 'dist' : 'public', 'robots.txt'), 'utf8');
