@@ -865,7 +865,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     void Promise.all([
       (async () => {
         try {
-          let snap: Awaited<ReturnType<typeof getDocs>>;
+          let snap: { docs: FirestoreCursor[] };
           let usedFallback = false;
           try {
             snap = await getDocs(
@@ -920,7 +920,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       })(),
       (async () => {
         try {
-          let snap: Awaited<ReturnType<typeof getDocs>>;
+          let snap: { docs: FirestoreCursor[] };
           let usedFallback = false;
           try {
             snap = await getDocs(

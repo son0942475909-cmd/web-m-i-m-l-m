@@ -22,6 +22,7 @@ import {
   SecurityController,
 } from './firewall.ts';
 import { PublicLeadVault } from './leadsBackup.ts';
+import { isAllowedPublicPostOrigin, PublicAdvisorGuard } from './publicAdvisor.ts';
 
 function createMockReqRes(overrides: {
   ip?: string;
@@ -766,4 +767,233 @@ test('Test 16: PublicLeadVault generates server UUIDs, never overwrites duplicat
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Test 17: PublicAdvisorGuard enforces 24h TTL, LRU eviction, and rolling global daily cap', () => {
+  let now = 1_700_000_000_000;
+  const guard = new PublicAdvisorGuard({
+    ttlMs: 1_000,
+    maxEntries: 2,
+    globalDailyLimit: 2,
+    nowFn: () => now,
+  });
+
+  const k1 = guard.buildCacheKey({
+    goal: 'nghi_duong',
+    priceBillion: 10,
+    equityPercent: 30,
+    loanYears: 20,
+    annualRate: 8,
+    zone: 'A',
+  });
+  const k2 = guard.buildCacheKey({
+    goal: 'dau_tu',
+    priceBillion: 12,
+    equityPercent: 40,
+    loanYears: 15,
+    annualRate: 9,
+    zone: 'B',
+  });
+  const k3 = guard.buildCacheKey({
+    goal: 'tich_san',
+    priceBillion: 15,
+    equityPercent: 50,
+    loanYears: 10,
+    annualRate: 7.5,
+    zone: 'C',
+  });
+
+  // First call consumes budget and stores cache
+  assert.equal(guard.consumeGlobalBudget(), true);
+  guard.setCached(k1, 'Gợi ý 1', 'gemini');
+  assert.equal(guard.getGlobalUsedToday(), 1);
+
+  // Cache hit returns cached result without consuming global budget again
+  const hit1 = guard.getCached(k1);
+  assert.equal(hit1?.answer, 'Gợi ý 1');
+  assert.equal(hit1?.source, 'gemini');
+  assert.equal(guard.getGlobalUsedToday(), 1);
+
+  // Second budget slot consumed; third rejected until 24h window rolls over
+  assert.equal(guard.consumeGlobalBudget(), true);
+  assert.equal(guard.consumeGlobalBudget(), false);
+  assert.equal(guard.getGlobalUsedToday(), 2);
+
+  // LRU eviction keeps k1 (recently accessed) and k3 when inserting into size-2 cache after k2
+  guard.setCached(k2, 'Gợi ý 2', 'gemini');
+  assert.ok(guard.getCached(k1)); // refreshes k1 as most-recently-used
+  guard.setCached(k3, 'Gợi ý 3', 'fallback');
+  assert.equal(guard.getCached(k2), null);
+  assert.equal(guard.getCached(k1)?.answer, 'Gợi ý 1');
+  assert.equal(guard.getCached(k3)?.answer, 'Gợi ý 3');
+
+  // TTL expires cache entries after ttlMs
+  now += 1_500;
+  assert.equal(guard.getCached(k1), null);
+  assert.equal(guard.getCached(k3), null);
+
+  // Rolling 24h window frees global budget
+  now += 24 * 60 * 60_000;
+  assert.equal(guard.getGlobalUsedToday(), 0);
+  assert.equal(guard.consumeGlobalBudget(), true);
+});
+
+test('Test 18: isAllowedPublicPostOrigin blocks cross-site and untrusted origins while allowing expected origins', () => {
+  const allowedOrigin = 'https://vinhomesmylam.example';
+
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: allowedOrigin,
+      secFetchSite: 'same-origin',
+      allowedOrigin,
+      isProduction: true,
+    }),
+    true,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: undefined,
+      secFetchSite: undefined,
+      allowedOrigin,
+      isProduction: true,
+    }),
+    true,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: allowedOrigin,
+      secFetchSite: 'cross-site',
+      allowedOrigin,
+      isProduction: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: 'https://evil.example',
+      secFetchSite: 'same-site',
+      allowedOrigin,
+      isProduction: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: 'not-a-url',
+      allowedOrigin,
+      isProduction: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: 'http://localhost:5173',
+      allowedOrigin,
+      isProduction: false,
+    }),
+    true,
+  );
+  assert.equal(
+    isAllowedPublicPostOrigin({
+      origin: 'http://127.0.0.1:3000',
+      allowedOrigin,
+      isProduction: true,
+    }),
+    false,
+  );
+});
+
+test('Test 19: AlertManager.sendLeadNotification uses lead_notification type, redacts PII in history, and sets redirect: error', async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const manager = new AlertManager({
+    telegramBotToken: '123:test-token',
+    telegramChatId: '-100123456',
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return new Response('{"ok":true}', { status: 200 });
+    },
+  });
+
+  await manager.sendLeadNotification({
+    fullName: 'Nguyễn Văn Bảo Mật',
+    phone: '0912345678',
+    interest: 'Biệt thự khoáng nóng',
+    source: 'Web dự án',
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init?.redirect, 'error');
+
+  const history = manager.getRecentDispatches();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].type, 'lead_notification');
+  assert.equal(history[0].message.includes('0912345678'), false);
+});
+
+test('Test 20: verifyFirebaseIdToken force-refreshes certs once when token kid is rotated', async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const nowSec = Math.floor(Date.now() / 1000);
+  const projectId = 'demo-vml-project';
+
+  const b64u = (input: Buffer | string) =>
+    Buffer.from(input)
+      .toString('base64')
+      .replace(/=+$/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_');
+
+  const headerSeg = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'kid-new-2026' }));
+  const payloadSeg = b64u(
+    JSON.stringify({
+      aud: projectId,
+      iss: `https://securetoken.google.com/${projectId}`,
+      sub: 'uid-rotated-1',
+      exp: nowSec + 3600,
+      iat: nowSec - 10,
+      email: 'partner@vinhomesmylam.example',
+      email_verified: true,
+    }),
+  );
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerSeg}.${payloadSeg}`);
+  signer.end();
+  const sigSeg = b64u(signer.sign(privateKey));
+  const token = `${headerSeg}.${payloadSeg}.${sigSeg}`;
+
+  const refreshFlags: Array<boolean | undefined> = [];
+  const result = await verifyFirebaseIdToken(token, {
+    projectId,
+    adminEmails: new Set(),
+    certProvider: {
+      async getCerts(forceRefresh?: boolean): Promise<Record<string, string>> {
+        refreshFlags.push(forceRefresh);
+        if (forceRefresh) {
+          return { 'kid-new-2026': publicKey };
+        }
+        return { 'kid-old-2025': publicKey };
+      },
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.user?.uid, 'uid-rotated-1');
+  assert.deepEqual(refreshFlags, [false, true]);
+});
+
+test('Test 21: firestore.rules allows empty domain, up to 16 sections, and restricts imageSrc scheme', () => {
+  const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
+  const rules = fs.readFileSync(rulesPath, 'utf-8');
+
+  assert.match(rules, /data\.domain is string && data\.domain\.size\(\) <= 120/);
+  assert.match(rules, /data\.sectionOrder\.size\(\) <= 16/);
+  assert.match(rules, /data\.hiddenSections\.size\(\) <= 16/);
+  assert.match(
+    rules,
+    /data\.imageSrc == '' \|\| data\.imageSrc\.matches\('\^\(\/src\/assets\/\|https:\/\/\)\.\+'\)/,
+  );
+});
+
 

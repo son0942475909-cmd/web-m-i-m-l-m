@@ -21,7 +21,7 @@ export interface TokenVerifyResult {
 }
 
 export interface CertProvider {
-  getCerts: () => Promise<Record<string, string>>;
+  getCerts: (forceRefresh?: boolean) => Promise<Record<string, string>>;
 }
 
 interface JwtHeader {
@@ -84,12 +84,18 @@ export function parseAdminEmails(raw?: string): Set<string> {
 }
 
 const defaultCertProvider: CertProvider = {
-  async getCerts() {
+  async getCerts(forceRefresh = false) {
     const now = Date.now();
-    if (cachedCerts && cachedCerts.expiresAt > now) {
+    if (!forceRefresh && cachedCerts && cachedCerts.expiresAt > now) {
       return cachedCerts.certs;
     }
-    const res = await fetch(GOOGLE_CERTS_URL);
+    const res = await fetch(GOOGLE_CERTS_URL, {
+      redirect: 'error',
+      signal:
+        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(5000)
+          : undefined,
+    });
     if (!res.ok) {
       throw new Error(`Unable to fetch Firebase public keys (${res.status})`);
     }
@@ -176,8 +182,12 @@ export async function verifyFirebaseIdToken(
 
   let certPem: string | undefined;
   try {
-    const certs = await certProvider.getCerts();
+    const certs = await certProvider.getCerts(false);
     certPem = certs[header.kid];
+    if (!certPem) {
+      const refreshedCerts = await certProvider.getCerts(true);
+      certPem = refreshedCerts[header.kid];
+    }
   } catch {
     return { ok: false, status: 401, error: 'Không thể tải khóa xác thực từ Google.' };
   }
@@ -262,6 +272,11 @@ async function defaultFirestorePartnerChecker(
   try {
     const url = buildFirestoreUserDocUrl(projectId, uid, databaseId);
     const res = await fetch(url, {
+      redirect: 'error',
+      signal:
+        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(5000)
+          : undefined,
       headers: {
         Authorization: `Bearer ${token}`,
       },

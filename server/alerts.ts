@@ -10,6 +10,7 @@ export type AlertEventType =
   | 'auth_forbidden'
   | 'server_error_spike'
   | 'csp_violation_spike'
+  | 'lead_notification'
   | 'test_alert';
 
 export interface AlertConfig {
@@ -42,7 +43,7 @@ interface ThresholdRule {
   label: string;
 }
 
-const THRESHOLD_RULES: Record<Exclude<AlertEventType, 'test_alert'>, ThresholdRule> = {
+const THRESHOLD_RULES: Record<Exclude<AlertEventType, 'test_alert' | 'lead_notification'>, ThresholdRule> = {
   ip_banned: {
     count: 1,
     windowMs: 60_000,
@@ -192,7 +193,7 @@ export class AlertManager {
   }
 
   public async recordSignal(
-    type: Exclude<AlertEventType, 'test_alert'>,
+    type: Exclude<AlertEventType, 'test_alert' | 'lead_notification'>,
     detail: string,
   ): Promise<AlertDispatchResult | null> {
     const rule = THRESHOLD_RULES[type];
@@ -255,7 +256,10 @@ export class AlertManager {
       `• Quan tâm: ${clean(lead.interest, 160)}`,
       `• Nguồn: ${clean(lead.source || 'Web dự án', 60)}`,
     ].join('\n');
-    await this.dispatch('test_alert', 'info', message, this.now());
+    await this.dispatch('lead_notification', 'info', message, this.now(), {
+      suppressConsoleLog: true,
+      redactHistory: true,
+    });
   }
 
   private async dispatch(
@@ -263,12 +267,17 @@ export class AlertManager {
     severity: AlertSeverity,
     message: string,
     now: number,
+    options: { suppressConsoleLog?: boolean; redactHistory?: boolean } = {},
   ): Promise<AlertDispatchResult> {
     const fetcher = this.config.fetchImpl ?? globalThis.fetch;
     const channels: AlertDispatchResult['channels'] = {
       telegram: 'unconfigured',
       webhook: 'unconfigured',
     };
+    const safeTimeoutSignal = () =>
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(5000)
+        : undefined;
 
     const botToken = this.config.telegramBotToken?.trim();
     const chatId = this.config.telegramChatId?.trim();
@@ -278,6 +287,8 @@ export class AlertManager {
         const res = await fetcher(tgUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          redirect: 'error',
+          signal: safeTimeoutSignal(),
           body: JSON.stringify({
             chat_id: chatId,
             text: message,
@@ -313,6 +324,8 @@ export class AlertManager {
           const res = await fetcher(webhookUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            redirect: 'error',
+            signal: safeTimeoutSignal(),
             body: JSON.stringify(payload),
           });
           channels.webhook = res.ok ? 'sent' : 'failed';
@@ -322,11 +335,12 @@ export class AlertManager {
       }
     }
 
+    const storedMessage = options.redactHistory ? sanitizeAlertText(message) : message;
     const result: AlertDispatchResult = {
       triggered: true,
       severity,
       type,
-      message,
+      message: storedMessage,
       channels,
       timestamp: new Date(now).toISOString(),
     };
@@ -336,8 +350,13 @@ export class AlertManager {
       this.history.length = 50;
     }
 
-    if (channels.telegram === 'unconfigured' && channels.webhook === 'unconfigured') {
-      console.warn(`[SECURITY_ALERT] ${message}`);
+    if (
+      !options.suppressConsoleLog &&
+      type !== 'lead_notification' &&
+      channels.telegram === 'unconfigured' &&
+      channels.webhook === 'unconfigured'
+    ) {
+      console.warn(`[SECURITY_ALERT] ${storedMessage}`);
     }
 
     return result;

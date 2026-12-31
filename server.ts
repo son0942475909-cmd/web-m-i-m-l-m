@@ -19,6 +19,7 @@ import {
 } from './server/firewall.ts';
 import compression from 'compression';
 import { PublicLeadVault, type LeadSubmissionInput } from './server/leadsBackup.ts';
+import { isAllowedPublicPostOrigin, PublicAdvisorGuard } from './server/publicAdvisor.ts';
 import { getRouteMetadata, isKnownAppPath, resolveRouteFromLocation } from './src/services/routing.ts';
 import { defaultOrigin, pageDocument, siteOrigin } from './server/pageMetadata.ts';
 
@@ -50,12 +51,16 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
 
+  const SITE_ORIGIN = siteOrigin(process.env.SITE_ORIGIN);
   const alertManager = createAlertManagerFromEnv(process.env);
   const security = createSecurityControllerFromEnv(process.env, alertManager);
   const adminEmails = parseAdminEmails(process.env.ADMIN_EMAILS);
   const aiQuota = new AiQuotaLimiter({
     perMinute: security.aiPerMinute,
     perDay: security.aiPerDay,
+  });
+  const publicAdvisorGuard = new PublicAdvisorGuard({
+    globalDailyLimit: Number(process.env.PUBLIC_AI_DAILY_CAP || 300),
   });
   const leadVault = new PublicLeadVault({
     logDir: process.env.SECURITY_LOG_DIR,
@@ -71,10 +76,10 @@ async function startServer() {
   // HTTP response compression (standard Express compression middleware)
   app.use(compression({ threshold: 1024 }));
 
-  // Body parsing (accepts both JSON API payloads and browser CSP reports)
+  // Body parsing (accepts both JSON API payloads and browser CSP reports, capped to 64kb)
   app.use(
     express.json({
-      limit: '1mb',
+      limit: '64kb',
       type: ['application/json', 'application/csp-report', 'application/reports+json'],
     }),
   );
@@ -124,6 +129,18 @@ async function startServer() {
 
   // Zero-loss public lead backup & instant Telegram/Webhook alert
   app.post('/api/leads/public', async (req, res) => {
+    if (
+      !isAllowedPublicPostOrigin({
+        origin: req.headers.origin,
+        secFetchSite: req.headers['sec-fetch-site'],
+        allowedOrigin: SITE_ORIGIN,
+        isProduction: IS_PROD,
+      })
+    ) {
+      return res.status(403).json({
+        error: 'Yêu cầu không hợp lệ (nguồn truy cập không được phép).',
+      });
+    }
     const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
     const result = leadVault.submit(ip, (req.body ?? {}) as LeadSubmissionInput);
     if (!result.ok) {
@@ -357,9 +374,26 @@ async function startServer() {
     }
   });
 
-  // Public rate-limited AI Buyer Advisor (uses @google/genai when configured, falls back cleanly otherwise)
+  // Public rate-limited AI Buyer Advisor (uses @google/genai when configured, cached + globally capped)
   const publicAdvisorQuota = new AiQuotaLimiter({ perMinute: 8, perDay: 60 });
   app.post('/api/ai/buyer-advisor', async (req, res) => {
+    if (
+      !isAllowedPublicPostOrigin({
+        origin: req.headers.origin,
+        secFetchSite: req.headers['sec-fetch-site'],
+        allowedOrigin: SITE_ORIGIN,
+        isProduction: IS_PROD,
+      })
+    ) {
+      return res.status(403).json({
+        error: 'Yêu cầu không hợp lệ (nguồn truy cập không được phép).',
+      });
+    }
+    if (!req.is('application/json')) {
+      return res.status(415).json({
+        error: 'Yêu cầu phải sử dụng định dạng JSON (application/json).',
+      });
+    }
     const ip = normalizeClientIp(req.ip || req.socket?.remoteAddress);
     const quota = publicAdvisorQuota.checkAndConsume(`public-advisor:${ip}`);
     if (!quota.allowed) {
@@ -379,6 +413,19 @@ async function startServer() {
     const zoneRaw = String(body.recommendedZone ?? 'B').toUpperCase();
     const zone = ['A', 'B', 'C', 'D'].includes(zoneRaw) ? zoneRaw : 'B';
 
+    const cacheKey = publicAdvisorGuard.buildCacheKey({
+      goal,
+      priceBillion,
+      equityPercent,
+      loanYears,
+      annualRate,
+      zone,
+    });
+    const cached = publicAdvisorGuard.getCached(cacheKey);
+    if (cached) {
+      return res.json({ answer: cached.answer, source: cached.source, cached: true });
+    }
+
     const goalLabel =
       goal === 'cho-thue'
         ? 'Đầu tư khai thác lưu trú'
@@ -395,7 +442,7 @@ async function startServer() {
     ].join('\n');
 
     const ai = createGeminiClient();
-    if (!ai) {
+    if (!ai || !publicAdvisorGuard.consumeGlobalBudget()) {
       return res.json({ answer: fallbackAnswer, source: 'fallback' });
     }
 
@@ -407,20 +454,21 @@ async function startServer() {
           systemInstruction:
             'Bạn là trợ lý tư vấn tài chính & quy hoạch cho website giới thiệu Vinhomes Mỹ Lâm (540,25 ha, 4 phân khu A ven hồ / B núi rừng & Onsen / C đồi & sân golf 18 hố ~109 ha / D cửa ngõ QL37). Luôn trung thực: chủ đầu tư chưa công bố bảng giá chính thức, mọi số liệu vay là ước tính tham khảo. Trả lời đúng 3 gạch đầu dòng ngắn gọn, không dùng markdown đậm thừa.',
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          maxOutputTokens: 220,
         },
       });
       const answer = (response.text ?? '').trim();
-      return res.json({
-        answer: answer || fallbackAnswer,
-        source: answer ? 'gemini' : 'fallback',
-      });
+      if (answer) {
+        publicAdvisorGuard.setCached(cacheKey, answer, 'gemini');
+        return res.json({ answer, source: 'gemini' });
+      }
+      return res.json({ answer: fallbackAnswer, source: 'fallback' });
     } catch {
       return res.json({ answer: fallbackAnswer, source: 'fallback' });
     }
   });
 
   // Sitemap served from a single canonical origin (SITE_ORIGIN env var, never from untrusted Host headers)
-  const SITE_ORIGIN = siteOrigin(process.env.SITE_ORIGIN);
   const robots = fs.readFileSync(path.resolve(ROOT_DIR, IS_PROD ? 'dist' : 'public', 'robots.txt'), 'utf8');
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send(robots.replaceAll(defaultOrigin, SITE_ORIGIN));

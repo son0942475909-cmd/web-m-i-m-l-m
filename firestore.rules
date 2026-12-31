@@ -186,9 +186,9 @@ service cloud.firestore {
         && data.hotline is string && data.hotline.size() >= 3 && data.hotline.size() <= 40
         && data.defaultAssignee is string && data.defaultAssignee.size() >= 2 && data.defaultAssignee.size() <= 80
         && data.accentTheme is string && data.accentTheme in ['jade', 'forest', 'obsidian', 'bronze']
-        && data.sectionOrder is list && data.sectionOrder.size() >= 1 && data.sectionOrder.size() <= 12
+        && data.sectionOrder is list && data.sectionOrder.size() >= 1 && data.sectionOrder.size() <= 16
         && data.sectionOrder[0] is string
-        && data.hiddenSections is list && data.hiddenSections.size() <= 12
+        && data.hiddenSections is list && data.hiddenSections.size() <= 16
         && (data.hiddenSections.size() == 0 || data.hiddenSections[0] is string)
         && data.updatedAt is timestamp;
     }
@@ -242,7 +242,7 @@ service cloud.firestore {
         && data.approvalStatus is string && data.approvalStatus in ['Chờ duyệt', 'Đã duyệt', 'Từ chối']
         && data.reviewNote is string && data.reviewNote.size() <= 300
         && data.reviewedBy is string && data.reviewedBy.size() <= 100
-        && data.imageSrc is string && data.imageSrc.size() <= 260
+        && data.imageSrc is string && data.imageSrc.size() <= 260 && (data.imageSrc == '' || data.imageSrc.matches('^(/src/assets/|https://).+'))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
