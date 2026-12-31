@@ -18,12 +18,13 @@ const destinations = {
   contact: ['dang-ky', 'Nhận tư vấn'],
 } as const;
 
-export function projectLinks(sections: SiteSectionKey[]) {
+export function projectLinks(sections: SiteSectionKey[], hasVideos = false) {
   return sections.flatMap((key) => {
     if (key === 'header' || key === 'metrics' || !Object.hasOwn(destinations, key)) return [];
     // "Tìm căn mẫu" chỉ có khi quản trị bật bảng hàng mẫu.
     if (key === 'hero' && !sections.includes('products')) return [];
-    const [anchor, title] = destinations[key];
+    const [anchor, label] = destinations[key];
+    const title = key === 'gallery' && hasVideos ? 'Ảnh và video' : label;
     const primary = ['overview', 'location', 'subdivisions', 'amenities', 'legal'].includes(key);
     return [{ key, title, href: '#' + anchor, primary }];
   });

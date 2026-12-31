@@ -255,6 +255,19 @@
   min-height: clamp(4.6rem, 10vh, 6rem);
   gap: .5rem;
 }
+/* The day/night slider owns layer 0. Keep the caption and controls above its drag area. */
+.ml-tour[data-start="true"][data-zoom="false"] :is(.tour-caption, .tour-dock) {
+  position: relative;
+  z-index: 1;
+}
+.ml-tour[data-start="true"][data-zoom="false"] .tour-caption::before {
+  content: '';
+  position: absolute;
+  inset: -3rem calc(-1 * var(--gutter)) -6rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(transparent, #041c18de 3rem, #041c18f7);
+}
 .tour-controls { margin-left: auto; gap: .5rem; }
 .tour-dock :is(a,button), .tour-directory-header button {
   gap: .5rem;

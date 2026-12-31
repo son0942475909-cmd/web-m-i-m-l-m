@@ -1,0 +1,18 @@
+[
+  {
+    "title": "Bản đồ phân khu Mỹ Lâm",
+    "url": "/videos/my-lam-doc.mp4",
+    "portrait": true,
+    "poster": "/bia-video/ban-do.webp",
+    "duration": "2:00",
+    "note": "Video minh họa 5 phân khu. Trang giới thiệu 4 phân khu A–D. Vui lòng đối chiếu với hồ sơ quy hoạch được phê duyệt."
+  },
+  {
+    "title": "Một vòng khu nghỉ dưỡng",
+    "url": "/videos/my-lam-ngang.mp4",
+    "portrait": false,
+    "poster": "/bia-video/nghi-duong.webp",
+    "duration": "2:00",
+    "note": "Hình ảnh khu nghỉ dưỡng và các tiện ích tại Mỹ Lâm."
+  }
+]

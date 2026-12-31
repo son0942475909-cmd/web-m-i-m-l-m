@@ -11,6 +11,7 @@ interface HeroSectionProps {
   showAmenities: boolean;
   /** Ô tìm căn dùng bảng hàng mẫu: ẩn khi quản trị tắt mục "Bảng hàng mẫu tham khảo". */
   showUnitSearch: boolean;
+  showVideos: boolean;
   onSelectUnitForInquiry?: (label: string) => void;
   isNight?: boolean;
   onSelectThemeMode?: (mode: 'light' | 'dark') => void;
@@ -20,6 +21,7 @@ export const HeroSection = React.memo(function HeroSection({
   showZones,
   showAmenities,
   showUnitSearch,
+  showVideos,
   onSelectUnitForInquiry,
   isNight = false,
   onSelectThemeMode,
@@ -45,6 +47,7 @@ export const HeroSection = React.memo(function HeroSection({
       <ProjectTour
         showAmenities={showAmenities}
         showZones={showZones}
+        showVideos={showVideos}
         showUnitSearch={showUnitSearch}
         onInquiry={onSelectUnitForInquiry}
         isNight={isNight}

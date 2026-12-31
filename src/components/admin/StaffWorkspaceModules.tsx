@@ -223,7 +223,7 @@ export function StaffChatView() {
  * 2. NỘI DUNG & TIN TỨC THỊ TRƯỜNG (Screenshot #6)
  * ========================================================================== */
 export function StaffContentView() {
-  const { news, addNewsArticle, updateNewsArticle, toggleNewsPublished } = useSpringTown();
+  const { news, addNewsArticle, updateNewsArticle, toggleNewsPublished, setAdminTab } = useSpringTown();
   const [filter, setFilter] = useState<'Mới nhất' | 'Tin tức' | 'Dự án' | 'Video' | 'Hoạt động'>(
     'Mới nhất',
   );
@@ -292,7 +292,7 @@ export function StaffContentView() {
             <button
               key={tab}
               type="button"
-              onClick={() => setFilter(tab)}
+              onClick={() => tab === 'Video' ? setAdminTab('media') : setFilter(tab)}
               className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                 filter === tab
                   ? 'bg-[#0E5B45] text-white'

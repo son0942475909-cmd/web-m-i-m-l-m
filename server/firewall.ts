@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import featuredVideos from '../src/data/video-du-an.json' with { type: 'json' };
 import type { NextFunction, Request, Response } from 'express';
 import { AlertManager, type AlertSeverity } from './alerts.ts';
 
@@ -248,7 +249,7 @@ export function buildSecurityHeaders(options: {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "script-src 'self' https://apis.google.com https://www.gstatic.com",
     "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com wss://*.firebaseio.com",
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://kuula.co",
+    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://kuula.co https://drive.google.com https://www.youtube-nocookie.com",
     'report-uri /api/security/csp-report',
   ].join('; ');
 
@@ -271,6 +272,10 @@ export function buildSecurityHeaders(options: {
 const MAX_TRACKED_IPS = 10_000;
 const FIREWALL_SWEEP_INTERVAL_MS = 60_000;
 
+// Seeking within a video generates several separate byte-range requests.
+const videoAssets = new Set(featuredVideos.flatMap(({ url, poster }) => [url, poster])
+  .filter(item => /^\/(videos|bia-video)\/[\w-]+\.(mp4|webp)$/.test(item)));
+
 export function isStaticAssetRequest(
   method: string,
   reqPath: string,
@@ -281,6 +286,7 @@ export function isStaticAssetRequest(
   const cleanPath = (reqPath || '').split('?')[0] || '/';
   if (cleanPath.startsWith('/api/')) return false;
   if (
+    videoAssets.has(cleanPath) ||
     cleanPath.startsWith('/assets/') ||
     cleanPath.startsWith('/src/assets/') ||
     cleanPath.startsWith('/favicon.') ||

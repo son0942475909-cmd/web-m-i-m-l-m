@@ -292,7 +292,7 @@
     },
     "NewsArticle": {
       "title": "NewsArticle",
-      "description": "Tin tức dự án hiển thị công khai khi mục Tin tức được bật.",
+      "description": "Bài viết và video của dự án. Video dùng mã video-yt- hoặc video-drive- và chuyên mục Video ngang hoặc Video dọc.",
       "type": "object",
       "properties": {
         "title": {
@@ -305,7 +305,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 500,
-          "description": "Tóm tắt ngắn"
+          "description": "Tóm tắt bài viết hoặc liên kết xem video Drive hoặc YouTube đã chuẩn hóa"
         },
         "dateLabel": {
           "type": "string",
@@ -697,7 +697,7 @@
     },
     "/news/{articleId}": {
       "schema": { "$ref": "#/entities/NewsArticle" },
-      "description": "Tin tức dự án; công khai đọc bài đã xuất bản, chỉ admin quản lý."
+      "description": "Tin tức và video dự án. Khách chỉ đọc nội dung đã xuất bản. Chỉ quản trị viên được phép chỉnh sửa."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

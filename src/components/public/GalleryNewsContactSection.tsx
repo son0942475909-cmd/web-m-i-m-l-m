@@ -11,6 +11,7 @@ import {
   recordLeadSubmissionTimestamp,
 } from '../../utils/clientSecurity';
 import { usePublicSite } from '../../services/store';
+import { ProjectVideos } from './ProjectVideos';
 import { ProjectDialog } from './ProjectDialog';
 import { FinancialEstimatorCard, type AdvisorConsultPayload } from './FinancialEstimatorCard';
 import { SmoothImage } from '../shared/SmoothImage';
@@ -234,6 +235,7 @@ export function GalleryNewsContactSection({
     <>
       {showGallery && (
         <section id="hinh-anh" className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24">
+          <ProjectVideos />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2.5">
               <p className="ml-eyebrow !mb-0">

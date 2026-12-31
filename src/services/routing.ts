@@ -12,6 +12,7 @@ const ADMIN_TAB_PATHS: Partial<Record<AdminTab, string>> = {
   inventory: '/quan-tri/bang-hang',
   customers: '/quan-tri/khach-hang',
   web: '/quan-tri/web',
+  media: '/quan-tri/video',
   security: '/quan-tri/bao-mat',
   'ai-assistant': '/quan-tri/tro-ly-ai',
   listings: '/quan-tri/dang-tin',
@@ -79,6 +80,9 @@ export function resolveRouteFromLocation(
   }
   if (cleanPath === '/quan-tri/khach-hang') {
     return { view: 'admin', tab: 'customers', partnerTab: 'overview' };
+  }
+  if (cleanPath === '/quan-tri/video') {
+    return { view: 'admin', tab: 'media', partnerTab: 'overview' };
   }
   if (cleanPath === '/quan-tri/web') {
     return { view: 'admin', tab: 'web', partnerTab: 'overview' };
@@ -185,7 +189,7 @@ export function getRouteMetadata(
       };
     case 'admin':
       return {
-        title: 'Hệ thống Quản trị CRM | Vinhomes Mỹ Lâm',
+        title: adminTab === 'media' ? 'Quản lý video | Vinhomes Mỹ Lâm' : 'Hệ thống Quản trị CRM | Vinhomes Mỹ Lâm',
         description: 'Không gian quản trị nội bộ dự án Vinhomes Mỹ Lâm.',
         robots: 'noindex, nofollow',
         canonicalPath,

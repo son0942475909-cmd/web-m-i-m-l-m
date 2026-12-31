@@ -22,7 +22,7 @@ import { KuulaViewer } from './tour/KuulaViewer';
 import { overview } from './tour/itinerary';
 
 export const PublicSite = memo(function PublicSite() {
-  const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news } = usePublicSite();
+  const { siteConfig, navigate, setSelectedInterestPrefill, activeRole, news, videos } = usePublicSite();
   const { mode: themeMode, isNight, setMode: setThemeMode, toggleDayNight } = usePublicTheme();
   const [inventoryZone, setInventoryZone] = useState<SubdivisionId | 'ALL'>('ALL');
   const [mobileEstimatorOpen, setMobileEstimatorOpen] = useState(false);
@@ -32,7 +32,7 @@ export const PublicSite = memo(function PublicSite() {
   const visibleSections = useMemo(() => getVisibleOrderedSections(siteConfig).filter(
     (key) => key !== 'news' || news.some((article) => article.published),
   ), [siteConfig, news]);
-  const links = useMemo(() => projectLinks(visibleSections), [visibleSections]);
+  const links = useMemo(() => projectLinks(visibleSections, videos.length > 0), [visibleSections, videos.length]);
   const showHeader = visibleSections.includes('header');
   const showContact = visibleSections.includes('contact');
   const showTourLinks = visibleSections.includes('hero') && visibleSections.includes('amenities');
@@ -107,6 +107,7 @@ export const PublicSite = memo(function PublicSite() {
             key="hero"
             showAmenities={visibleSections.includes('amenities')}
             showZones={visibleSections.includes('subdivisions')}
+            showVideos={showDetails && videos.length > 0 && visibleSections.includes('gallery')}
             showUnitSearch={showSampleInventory}
             onSelectUnitForInquiry={showContact ? handleSelectInterest : undefined}
             isNight={isNight}

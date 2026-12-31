@@ -1,0 +1,179 @@
+#video-du-an {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+  margin-block-end: clamp(3rem, 6vw, 5rem);
+}
+.ml-film-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+.ml-film {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  text-align: left;
+  color: #fffcf4;
+  height: clamp(15rem, 26vw, 21rem);
+  border-radius: 1rem;
+  background: #0c3029;
+}
+.ml-film:only-child { grid-column: 1 / -1; }
+.ml-film img {
+  display: block;
+  object-fit: cover;
+  height: 100%;
+  width: 100%;
+  z-index: -1;
+}
+.ml-film[data-portrait="true"] img { width: auto; aspect-ratio: 9 / 16; max-width: 44%; }
+.ml-film[data-portrait="false"] img { position: absolute; inset: 0; }
+.ml-film-body {
+  padding: clamp(1.2rem, 2.6vw, 2.15rem);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .9rem;
+  min-width: 0;
+}
+.ml-film[data-portrait="false"] .ml-film-body {
+  background: linear-gradient(180deg, #05191538 0%, #05191512 25%, #041e19eb 82%);
+}
+.ml-film-play {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding-left: 2px;
+  color: #12372d;
+  background: var(--gold);
+}
+.ml-film:hover .ml-film-play { background: white; }
+.ml-film-meta {
+  display: block;
+  color: #f7d9a1;
+  font-size: .7rem;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: .1em;
+  margin-bottom: .5rem;
+}
+.ml-film-title { font: 600 clamp(1.8rem, 3vw, 2.65rem)/1.06 var(--serif); text-wrap: balance; }
+.ml-dialog.ml-screening[open] {
+  background: #061a16f5;
+  color: #fffdf4;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: max(.75rem, env(safe-area-inset-top)) var(--edge, 1rem) max(.75rem, env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.ml-film-bar, .ml-film-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: .45rem;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+}
+.ml-film-bar h3 { overflow-wrap: anywhere; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(1rem, 2vw, 1.25rem); font-weight: 500; }
+.ml-film-bar button, .ml-film-foot a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  color: #ffdfa4;
+}
+.ml-film-bar button { background: #ffffff17; }
+.ml-film-foot { font-size: .82rem; line-height: 1.5; color: #d4e2dd; }
+.ml-film-foot a { gap: .4rem; border-radius: 4px; text-decoration: underline; text-underline-offset: .25rem; }
+.ml-film-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+.ml-film-stage :is(video, iframe) {
+  width: 100%;
+  height: 100%;
+  max-width: 72rem;
+  object-fit: contain;
+  border: none;
+  background: #000;
+}
+@supports (width: 1cqh) {
+  .ml-film-stage :is(video, iframe) {
+    width: min(100cqw, 177.78cqh, 72rem);
+    height: min(56.25cqw, 100cqh, 40.5rem);
+  }
+  .ml-film-stage[data-portrait="true"] :is(video, iframe) {
+    width: min(100cqw, 56.25cqh);
+    height: min(100cqh, 177.78cqw);
+  }
+}
+/* A branded cover for shared links keeps third-party requests out of the gallery. */
+.ml-film-links {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1.25rem;
+}
+.ml-film-links .ml-film {
+  align-items: center;
+  min-height: 7.75rem;
+  height: auto;
+  gap: 1.2rem;
+  padding: 1.3rem clamp(1rem, 2vw, 2rem);
+  background: linear-gradient(115deg, #0c3029 46%, #154638);
+}
+.ml-film-links .ml-film::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 13rem;
+  height: 13rem;
+  right: -1.25rem;
+  background: center / cover url(/favicon.svg);
+  opacity: .12;
+}
+.ml-film-links .ml-film-title {
+  font-size: clamp(1.42rem, 2.2vw, 1.9rem);
+  line-height: 1.17;
+  overflow-wrap: anywhere;
+}
+.ml-film-links .ml-film-play { flex: none; }
+.ml-film-more {
+  display: flex;
+  align-items: center;
+  margin: 1rem auto 0;
+  min-height: 44px;
+  gap: .5rem;
+  padding-inline: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 2rem;
+  font-weight: 500;
+  font-size: .9rem;
+}
+@media (max-width: 860px) {
+  .ml-film-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .ml-film { height: clamp(13rem, 48vw, 19rem); }
+  .ml-film-links { margin-top: .85rem; }
+  .ml-film-play { width: 2.75rem; height: 2.75rem; }
+  .ml-film-meta { font-size: .64rem; letter-spacing: .06em; }
+  .ml-film-foot { flex-wrap: wrap; gap: 0; font-size: .76rem; }
+  .ml-film-foot p { padding-top: .4rem; }
+}
+@media (max-width: 420px) {
+  .ml-film-title { font-size: 1.55rem; }
+  .ml-film-body { padding: 1rem; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .ml-dialog.ml-screening[open] { padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .ml-film-bar, .ml-film-foot { padding-block: 0; font-size: .7rem; flex-wrap: nowrap; gap: .5rem; }
+  .ml-film-foot p { padding-top: 0; }
+}

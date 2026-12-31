@@ -10,6 +10,7 @@ import type {
   UserRole,
 } from '../../types/realEstate';
 import { useSpringTown } from '../../services/store';
+import { VideoManager } from './VideoManager';
 import { getRoleLabel } from '../../utils/realEstateLogic';
 
 interface SecondaryAdminViewsProps {
@@ -452,12 +453,10 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
   if (tab === 'media') {
     return (
       <div className="space-y-6">
-        <div>
-          <p className="text-xs text-[#52605A]">Nội dung · Hình ảnh & video</p>
-          <h1 className="font-display text-3xl lg:text-4xl font-semibold text-[#12201C] mt-1">
-            Thư viện hình ảnh dự án ({GALLERY_PHOTOS.length})
-          </h1>
-        </div>
+        <VideoManager />
+        <h2 className="font-display text-xl font-semibold text-[#12201C]">
+          Thư viện ảnh dự án ({GALLERY_PHOTOS.length})
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {GALLERY_PHOTOS.map((photo) => (
             <div

@@ -19,6 +19,7 @@ interface ProjectTourProps {
   showAmenities: boolean;
   showZones: boolean;
   showUnitSearch: boolean;
+  showVideos: boolean;
   onInquiry?: (interest: string) => void;
   isNight?: boolean;
   onSelectThemeMode?: (mode: 'light' | 'dark') => void;
@@ -30,6 +31,7 @@ export function ProjectTour({
   showAmenities,
   showZones,
   showUnitSearch,
+  showVideos,
   onInquiry,
   isNight = false,
   onSelectThemeMode,
@@ -287,10 +289,16 @@ export function ProjectTour({
         <div className="tour-controls">
           {!zoomed && (
             <>
-              <a href={links.video ?? links.youtube} target="_blank" rel="noopener noreferrer"
-                aria-label={videoLabel} title={videoLabel}>
-                <Video size={18} /><span>YouTube <ArrowUpRight size={13} /></span>
-              </a>
+              {showVideos && isSplitHero && !fullscreen && !links.video ? (
+                <a href="#video-du-an" aria-label="Xem video dự án" title="Xem video dự án">
+                  <Video size={18} /><span>Video <ArrowDown size={13} /></span>
+                </a>
+              ) : (
+                <a href={links.video ?? links.youtube} target="_blank" rel="noopener noreferrer"
+                  aria-label={videoLabel} title={videoLabel}>
+                  <Video size={18} /><span>YouTube <ArrowUpRight size={13} /></span>
+                </a>
+              )}
               <button type="button" aria-haspopup="dialog" aria-label="Google Maps và Chế độ xem phố"
                 title="Google Maps và Chế độ xem phố" onClick={() => setPanel('map')}>
                 <MapPinned size={18} /><span>Google Maps</span>

@@ -8,6 +8,7 @@ import {
   Building2,
   CheckSquare,
   Globe,
+  Film,
   Lock,
   LogOut,
   Menu,
@@ -124,6 +125,7 @@ export function AdminLayout() {
   }[] = [
     { id: 'customers', label: 'Khách hàng', icon: Users },
     { id: 'project', label: 'Dự án', icon: Building2 },
+    { id: 'media', label: 'Hình ảnh & video', icon: Film },
     { id: 'tasks', label: 'Công việc', icon: CheckSquare },
     { id: 'ai-assistant', label: 'Trợ lý AI bán hàng', icon: Sparkles },
     {

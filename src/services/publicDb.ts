@@ -3,3 +3,4 @@ import { app, databaseId } from '../firebase';
 
 export const db = getFirestore(app, databaseId);
 export { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore/lite';
+export { loadPublishedContent } from './publishedContent';

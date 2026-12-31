@@ -260,7 +260,7 @@ test('8. Security headers emit CSP, HSTS, anti-framing in production and support
   assert.ok(prodHeaders['Content-Security-Policy']?.includes("frame-ancestors 'none'"));
   const directives = prodHeaders['Content-Security-Policy'].split('; ');
   assert.deepEqual(directives.filter(d => d.includes('kuula.co')), [
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://kuula.co",
+    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://kuula.co https://drive.google.com https://www.youtube-nocookie.com",
   ]);
   assert.ok(prodHeaders['Strict-Transport-Security']?.includes('max-age=31536000'));
   assert.equal(prodHeaders['X-Content-Type-Options'], 'nosniff');
@@ -550,6 +550,11 @@ test('13. Partner Firestore verifier targets named firestoreDatabaseId and publi
 test('14. Firewall exempts safe static assets from rate-limit exhaustion and PublicLeadVault validates/backs up leads', () => {
   assert.equal(isStaticAssetRequest('GET', '/assets/index-abc123.js'), true);
   assert.equal(isStaticAssetRequest('GET', '/src/assets/images/hero.jpg'), true);
+  assert.equal(isStaticAssetRequest('GET', '/videos/my-lam-doc.mp4'), true);
+  assert.equal(isStaticAssetRequest('HEAD', '/videos/my-lam-ngang.mp4'), true);
+  assert.equal(isStaticAssetRequest('GET', '/bia-video/ban-do.webp'), true);
+  assert.equal(isStaticAssetRequest('POST', '/videos/my-lam-doc.mp4'), false);
+  assert.equal(isStaticAssetRequest('GET', '/videos/unknown.mp4'), false);
   assert.equal(isStaticAssetRequest('GET', '/api/internal/projects'), false);
   assert.equal(isStaticAssetRequest('POST', '/assets/index-abc123.js'), false);
 

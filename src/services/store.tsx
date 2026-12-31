@@ -93,6 +93,8 @@ import {
   type PersistedLocalState,
   type PersistedPublicPrefs,
 } from './localPersistence';
+import { readDemoVideos, type VideoPost } from './videoPosts';
+import { asProjectVideo, projectVideos, type ProjectVideo } from './videoLibrary';
 import { waitForLeadReceipt } from './leadReceipt';
 
 const loadWorkspaceDb = () => import('./workspaceDb');
@@ -222,7 +224,7 @@ const SpringTownContext = createContext<SpringTownContextValue | null>(null);
 type PublicSiteValue = Pick<SpringTownContextValue,
   'siteConfig' | 'news' | 'units' | 'activeRole' | 'navigate' | 'selectedInterestPrefill' |
   'setSelectedInterestPrefill' | 'submitPublicLead'
->;
+> & { videos: ProjectVideo[] };
 const PublicSiteContext = createContext<PublicSiteValue | null>(null);
 
 function resolveInitialRoute(): { view: AppView; tab: AdminTab; partnerTab: PartnerTab } {
@@ -280,6 +282,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
   const [appointments, setAppointments] = useState<Appointment[]>(initialLocal.appointments);
   const [deals, setDeals] = useState<Deal[]>(initialLocal.deals);
   const [news, setNews] = useState<NewsArticle[]>(initialLocal.news);
+  const [publishedClips, setPublishedClips] = useState<VideoPost[]>([]);
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(initialLocal.siteConfig);
   const [accounts, setAccounts] = useState<UserAccountProfile[]>(initialLocal.accounts);
   const [customerFavorites, setCustomerFavorites] = useState<CustomerFavorite[]>(
@@ -508,7 +511,26 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
-  // One-time public read of siteConfig, units, and published news from Firestore
+  // Re-read on return from admin, even when the app is still mounted.
+  useEffect(() => {
+    if (view !== 'public') setPublishedClips([]);
+    if (view !== 'public' && view !== 'admin') return;
+    let active = true;
+    async function loadPosts() {
+      const { db, loadPublishedContent } = await import('./publicDb');
+      if (!active) return;
+      const { articles, clips } = await loadPublishedContent(db, view === 'public');
+      if (!active) return;
+      if (articles.length) setNews(articles);
+      if (view === 'public') setPublishedClips(clips);
+    }
+    void loadPosts().catch(() => {
+      // Bundled MP4s remain playable if the public content service is unavailable.
+    });
+    return () => { active = false; };
+  }, [view]);
+
+  // One-time public read of siteConfig and units from Firestore
   useEffect(() => {
     let active = true;
     async function loadPublicCloudData() {
@@ -563,28 +585,6 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       } catch {
         // Keep local/seed units
-      }
-
-      try {
-        const newsSnap = await getDocs(
-          query(collection(db, 'news'), where('published', '==', true), limit(20)),
-        );
-        if (active && !newsSnap.empty) {
-          const cloudNews: NewsArticle[] = newsSnap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              title: String(data.title ?? ''),
-              summary: String(data.summary ?? ''),
-              dateLabel: String(data.dateLabel ?? ''),
-              category: String(data.category ?? 'Dự án'),
-              published: Boolean(data.published),
-            };
-          });
-          setNews(cloudNews);
-        }
-      } catch {
-        // Keep local/seed news
       }
     }
 
@@ -2423,9 +2423,16 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     ],
   );
 
+  const videos = useMemo(() => {
+    const local = demoModeEnabled && !user && view === 'public' ? readDemoVideos() : [];
+    const posts = [...local, ...publishedClips].filter(post => post.published);
+    const unique = new Map(posts.map(post => [post.id, post]));
+    return [...Array.from(unique.values(), asProjectVideo), ...projectVideos];
+  }, [demoModeEnabled, user, view, publishedClips]);
+
   const publicSite = useMemo<PublicSiteValue>(() => ({
-    siteConfig, news, units, activeRole, navigate, selectedInterestPrefill, setSelectedInterestPrefill, submitPublicLead,
-  }), [siteConfig, news, units, activeRole, navigate, selectedInterestPrefill, submitPublicLead]);
+    siteConfig, news, videos, units, activeRole, navigate, selectedInterestPrefill, setSelectedInterestPrefill, submitPublicLead,
+  }), [siteConfig, news, videos, units, activeRole, navigate, selectedInterestPrefill, submitPublicLead]);
 
   return (
     <SpringTownContext.Provider value={value}>
