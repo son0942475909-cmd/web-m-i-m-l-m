@@ -1,7 +1,7 @@
 import {
   collection, documentId, endBefore, getDocs, limit, orderBy, query, startAfter, startAt, where,
   type Firestore,
-} from 'firebase/firestore/lite';
+} from '@firebase/firestore/lite';
 import type { NewsArticle } from '../types/realEstate';
 import { newestFirst, readVideoPost, type VideoPost } from './videoPosts.ts';
 

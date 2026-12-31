@@ -1,8 +1,10 @@
+import { MEDIA_ORIGIN } from '../config/media.ts';
+
 export type VideoSource =
   | { host: 'MP4'; open: string }
   | { host: 'Google Drive' | 'YouTube'; open: string; embed: string };
 
-// Only our local MP4 directory or canonical URLs built from verified host + ID.
+// Only our local MP4 directory, configured Cloudflare R2 media origin, or canonical URLs built from verified host + ID.
 // Never put a pasted share link, embed markup or arbitrary domain in an iframe.
 export function resolveVideo(raw: string): VideoSource | null {
   const link = raw.trim();
@@ -15,6 +17,13 @@ export function resolveVideo(raw: string): VideoSource | null {
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
   const { hostname, pathname, searchParams } = url;
+  if (
+    url.origin === MEDIA_ORIGIN &&
+    !link.includes('..') &&
+    /^\/(?:Video|videos)\/[a-z\d][a-z\d._-]*\.mp4$/i.test(pathname)
+  ) {
+    return { host: 'MP4', open: url.origin + pathname };
+  }
   if (hostname === 'drive.google.com') {
     const pathId = /^\/file\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/.exec(pathname)?.[1];
     const id = pathId ?? (pathname === '/open' ? searchParams.get('id') : null);

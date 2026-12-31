@@ -1,11 +1,11 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp } from '@firebase/app';
 import {
   browserLocalPersistence,
   browserSessionPersistence,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
-} from 'firebase/auth';
+} from '@firebase/auth';
 import firebaseConfig from '../firebase-applet-config.json';
 
 export const app = initializeApp(firebaseConfig);

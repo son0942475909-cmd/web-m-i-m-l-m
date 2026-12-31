@@ -550,13 +550,17 @@ test('13. Partner Firestore verifier targets named firestoreDatabaseId and publi
 test('14. Firewall exempts safe static assets from rate-limit exhaustion and PublicLeadVault validates/backs up leads', () => {
   assert.equal(isStaticAssetRequest('GET', '/assets/index-abc123.js'), true);
   assert.equal(isStaticAssetRequest('GET', '/src/assets/images/hero.jpg'), true);
-  assert.equal(isStaticAssetRequest('GET', '/videos/my-lam-doc.mp4'), true);
-  assert.equal(isStaticAssetRequest('HEAD', '/videos/my-lam-ngang.mp4'), true);
   assert.equal(isStaticAssetRequest('GET', '/bia-video/ban-do.webp'), true);
-  assert.equal(isStaticAssetRequest('POST', '/videos/my-lam-doc.mp4'), false);
+  assert.equal(isStaticAssetRequest('HEAD', '/bia-video/nghi-duong.webp'), true);
+  assert.equal(isStaticAssetRequest('POST', '/bia-video/ban-do.webp'), false);
   assert.equal(isStaticAssetRequest('GET', '/videos/unknown.mp4'), false);
   assert.equal(isStaticAssetRequest('GET', '/api/internal/projects'), false);
   assert.equal(isStaticAssetRequest('POST', '/assets/index-abc123.js'), false);
+  const prodHeaders = buildSecurityHeaders({ isProduction: true, cspReportOnly: false });
+  assert.ok(
+    prodHeaders['Content-Security-Policy']?.includes("media-src 'self' https://pub-3c1239e561c44b9d85d1d4ce62d02be7.r2.dev"),
+    'Production CSP must allow Cloudflare R2 video playback via media-src',
+  );
 
   const ctrl = new SecurityController({
     isProduction: true,

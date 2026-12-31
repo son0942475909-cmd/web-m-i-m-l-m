@@ -239,12 +239,25 @@ export function buildSecurityHeaders(options: {
   isProduction: boolean;
   cspReportOnly: boolean;
 }): Record<string, string> {
+  const configuredMediaOrigin = (() => {
+    const fallback = 'https://pub-3c1239e561c44b9d85d1d4ce62d02be7.r2.dev';
+    const raw = process.env.VITE_MEDIA_BASE_URL?.trim();
+    if (!raw) return fallback;
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' ? parsed.origin : fallback;
+    } catch {
+      return fallback;
+    }
+  })();
+
   const cspDirectives = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "img-src 'self' data: blob: https:",
+    `media-src 'self' ${configuredMediaOrigin}`,
     "font-src 'self' data: https://fonts.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "script-src 'self' https://apis.google.com https://www.gstatic.com",

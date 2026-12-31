@@ -1,7 +1,7 @@
 import {
   collection, doc, getDocs, query, runTransaction, serverTimestamp, where,
   type DocumentData, type Firestore,
-} from 'firebase/firestore/lite';
+} from '@firebase/firestore/lite';
 import {
   VIDEO_CATEGORIES, VideoInputError, checkChange, newestFirst, readVideoPost, type VideoChange, type VideoPost,
 } from './videoPosts';

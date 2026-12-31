@@ -127,7 +127,11 @@ test('Every size of every project photo exists and gallery filters are never emp
   assert.equal(projectVideos.length, 2);
   for (const film of projectVideos) {
     if (film.source.host === 'MP4') {
-      assert.ok(existsSync('./public' + film.source.open), `Missing bundled video ${film.title}: ${film.source.open}`);
+      if (film.source.open.startsWith('https://')) {
+        assert.match(film.source.open, /^https:\/\/.+\.mp4$/i);
+      } else {
+        assert.ok(existsSync('./public' + film.source.open), `Missing bundled video ${film.title}: ${film.source.open}`);
+      }
     }
     if (film.poster) {
       assert.ok(existsSync('./public' + film.poster), `Missing video poster ${film.title}: ${film.poster}`);

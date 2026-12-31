@@ -59,6 +59,7 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       // Firebase's realtime SDK only loads on a write or a verified session.
+      sourcemap: false,
       chunkSizeWarningLimit: 500,
       rolldownOptions: {
         output: {

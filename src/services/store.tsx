@@ -5,7 +5,7 @@ import {
   signInWithPopup,
   signOut,
   type User,
-} from 'firebase/auth';
+} from '@firebase/auth';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
@@ -634,7 +634,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         tasks.push(
           (async () => {
             try {
-              let unitsSnap;
+              let unitsSnap: Awaited<ReturnType<typeof getDocs>>;
               try {
                 unitsSnap = await getDocs(
                   query(
@@ -658,7 +658,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               if (active && !unitsSnap.empty) {
                 const sliced = slicePageDocs(unitsSnap.docs, FIRESTORE_PAGE_SIZE);
                 const cloudUnits: Unit[] = sliced.items.map((d) => {
-                  const data = d.data();
+                  const data = d.data() as Record<string, unknown>;
                   return {
                     id: d.id,
                     code: String(data.code ?? d.id),
@@ -865,7 +865,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     void Promise.all([
       (async () => {
         try {
-          let snap;
+          let snap: Awaited<ReturnType<typeof getDocs>>;
           let usedFallback = false;
           try {
             snap = await getDocs(
@@ -898,7 +898,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
           }));
           setPartnerReferrals(
             sliced.items.map((d) => {
-              const data = d.data();
+              const data = d.data() as Record<string, unknown>;
               return {
                 id: d.id,
                 partnerUid: String(data.partnerUid ?? user.uid),
@@ -920,7 +920,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       })(),
       (async () => {
         try {
-          let snap;
+          let snap: Awaited<ReturnType<typeof getDocs>>;
           let usedFallback = false;
           try {
             snap = await getDocs(
@@ -952,7 +952,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             listings: { hasMore: sliced.hasMore, loading: false },
           }));
           const myCloudListings: PropertyListing[] = sliced.items.map((d) => {
-            const data = d.data();
+            const data = d.data() as Record<string, unknown>;
             return {
               id: d.id,
               category: (data.category as ListingCategory) ?? 'Chuyển nhượng',

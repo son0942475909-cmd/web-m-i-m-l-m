@@ -1,7 +1,7 @@
 [
   {
     "title": "Bản đồ phân khu Mỹ Lâm",
-    "url": "/videos/my-lam-doc.mp4",
+    "url": "Video/my-lam-doc.mp4.mp4",
     "portrait": true,
     "poster": "/bia-video/ban-do.webp",
     "duration": "2:00",
@@ -9,7 +9,7 @@
   },
   {
     "title": "Một vòng khu nghỉ dưỡng",
-    "url": "/videos/my-lam-ngang.mp4",
+    "url": "Video/my-lam-ngang.mp4.mp4",
     "portrait": false,
     "poster": "/bia-video/nghi-duong.webp",
     "duration": "2:00",

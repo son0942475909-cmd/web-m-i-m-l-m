@@ -1,4 +1,4 @@
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, getFirestore } from '@firebase/firestore';
 import { app, databaseId } from '../firebase';
 
 // Full SDK supports live snapshots, batched writes, and pagination cursors for authenticated portals.
@@ -38,4 +38,4 @@ export {
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
-} from 'firebase/firestore';
+} from '@firebase/firestore';

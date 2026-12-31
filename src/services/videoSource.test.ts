@@ -28,10 +28,15 @@ test('YouTube links are normalized to the privacy-enhanced player and no autopla
   }
 });
 
-test('A local MP4 is allowed in the video folder only', () => {
+test('A local MP4 or configured R2 MP4 is allowed, while untrusted hosts are rejected', () => {
   const path = '/videos/my-lam-doc.mp4';
   assert.deepEqual(resolveVideo(path), { host: 'MP4', open: path });
+  const r2 = 'https://pub-3c1239e561c44b9d85d1d4ce62d02be7.r2.dev/Video/my-lam-doc.mp4.mp4';
+  assert.deepEqual(resolveVideo(r2), { host: 'MP4', open: r2 });
   for (const invalid of ['', 'hello', '/assets/file.mp4', '/videos/../file.mp4', '/videos/file.html',
+    'https://pub-3c1239e561c44b9d85d1d4ce62d02be7.r2.dev/Video/../secret.mp4',
+    'https://pub-3c1239e561c44b9d85d1d4ce62d02be7.r2.dev/Video/file.html',
+    'https://untrusted.example.com/Video/my-lam-doc.mp4',
     'https://drive.google.com/drive/folders/Example_File-12345', 'https://example.org/watch?v=example_123',
     'http://youtu.be/example_123', 'https://drive.google.com.example.com/file/d/Example_File-12345/view']) {
     assert.equal(resolveVideo(invalid), null);
@@ -43,20 +48,25 @@ const date = new Date('2026-12-31T20:05:00Z');
 const yt = { url: 'https://youtu.be/example_123?si=tracking', portrait: false, title: '' };
 const drive = { url: 'https://drive.google.com/open?id=Example_File-12345', portrait: true, title: 'Bản đồ Mỹ Lâm' };
 
-test('The two bundled MP4s have WebP covers and start without a full download', () => {
-  const local = projectVideos.filter(video => video.source.host === 'MP4');
-  assert.deepEqual(local.map(video => video.portrait), [true, false]);
-  for (const video of local) {
+test('The two featured MP4s resolve to Cloudflare R2 URLs with intact local WebP covers', () => {
+  const mp4s = projectVideos.filter(video => video.source.host === 'MP4');
+  assert.deepEqual(mp4s.map(video => video.portrait), [true, false]);
+  for (const video of mp4s) {
     assert.ok(video.poster?.startsWith('/bia-video/'));
     assert.ok(statSync('public' + video.poster).size > 0);
-    const fd = openSync('public' + video.url, 'r');
-    try {
-      const header = Buffer.alloc(256);
-      assert.equal(readSync(fd, header), header.length);
-      assert.equal(header.toString('ascii', 4, 8), 'ftyp');
-      assert.ok(header.includes('moov'), 'The MP4 metadata must be at the beginning of the file');
-    } finally {
-      closeSync(fd);
+    if (video.url.startsWith('/videos/')) {
+      const fd = openSync('public' + video.url, 'r');
+      try {
+        const header = Buffer.alloc(256);
+        assert.equal(readSync(fd, header), header.length);
+        assert.equal(header.toString('ascii', 4, 8), 'ftyp');
+        assert.ok(header.includes('moov'), 'The MP4 metadata must be at the beginning of the file');
+      } finally {
+        closeSync(fd);
+      }
+    } else {
+      assert.match(video.url, /^https:\/\/pub-[a-z0-9]+\.r2\.dev\/Video\/[\w.-]+\.mp4$/i);
+      assert.equal(video.source.open, video.url);
     }
   }
 });

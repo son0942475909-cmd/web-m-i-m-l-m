@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ChevronsUp,
-  Compass, Expand, Footprints, MapPin, MapPinned, Minimize, Pause, Play, Route, Settings2,
+  Compass, Expand, Footprints, MapPin, MapPinned, Minimize, Route, Settings2,
   Video, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { HEADLINE_METRICS, SUBDIVISIONS } from '../../../data/projectData';
@@ -28,7 +28,7 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, showVide
     stage, image, scene, target, finishTransition, viewing, openViewer, closeViewer,
     zoom, setZoom, loading, failure, fullscreen, visit, toggleFullscreen,
     avifSrcSet, onImageFailure, onImageReady,
-    exitFullscreen, notice, settings, setSettings, playing, togglePlay, retryView, pause, anticipateStart,
+    exitFullscreen, notice, settings, setSettings, retryView, pause, anticipateStart,
   } = useTour(showAmenities);
   const { view, previous, reverse, origin } = scene;
   const { stop, walking } = view;
@@ -231,15 +231,6 @@ export function ProjectTour({ showAmenities, showZones, showUnitSearch, showVide
       <div className="tour-dock">
         {showAmenities && !zoomed && (
           <div className="tour-route">
-            <button type="button" className="tour-play" aria-label={playing ? 'Tạm dừng' : 'Tự chạy hành trình'}
-              title={playing ? 'Tạm dừng' : 'Tự chạy hành trình'} onClick={togglePlay}>
-              {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-              {playing && !loading && (
-                <svg key={view.hash} aria-hidden="true" viewBox="0 0 44 44">
-                  <circle cx="22" cy="22" r="20" pathLength="1" style={{ animationDuration: settings.seconds + 's' }} />
-                </svg>
-              )}
-            </button>
             <button type="button" aria-label={'Điểm trước · ' + back.title} title={back.title} onClick={() => visit(back)}>
               <ChevronLeft size={20} />
             </button>
