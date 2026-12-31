@@ -27,7 +27,15 @@ export function CustomersView({
   initialQuery = null,
   onClearInitialQuery,
 }: CustomersViewProps) {
-  const { leads, updateLead, addLeadNote } = useSpringTown();
+  const {
+    leads,
+    updateLead,
+    addLeadNote,
+    loadLeadNotes,
+    loadingLeadNotesId,
+    pagination,
+    loadMoreCollection,
+  } = useSpringTown();
 
   const [statusFilter, setStatusFilter] = useState<LeadStatus | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +68,12 @@ export function CustomersView({
 
   const selectedLead =
     leads.find((l) => l.id === selectedLeadId) ?? filteredLeads[0] ?? leads[0] ?? null;
+
+  useEffect(() => {
+    if (selectedLead?.id) {
+      void loadLeadNotes(selectedLead.id);
+    }
+  }, [selectedLead?.id, loadLeadNotes]);
 
   const toggleCheck = (id: string) => {
     setCheckedIds((prev) =>
@@ -215,6 +229,21 @@ export function CustomersView({
               </tbody>
             </table>
           </div>
+          {pagination.leads.hasMore && (
+            <div className="px-4 py-3 border-t border-[#E6EBE8] bg-[#FAFBF9] flex items-center justify-between gap-3">
+              <span className="text-xs text-[#52605A]">
+                Đang hiển thị {leads.length} hồ sơ gần nhất
+              </span>
+              <button
+                type="button"
+                disabled={pagination.leads.loading}
+                onClick={() => void loadMoreCollection('leads')}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer"
+              >
+                {pagination.leads.loading ? 'Đang tải...' : 'Tải thêm khách hàng'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Customer Detail & Nhật ký chăm sóc Panel */}
@@ -293,7 +322,9 @@ export function CustomersView({
               <h3 className="text-sm font-semibold text-[#12201C]">Nhật ký chăm sóc</h3>
 
               <ol className="space-y-3" data-testid="care-notes-list">
-                {selectedLead.notes.length === 0 ? (
+                {loadingLeadNotesId === selectedLead.id && selectedLead.notes.length === 0 ? (
+                  <li className="text-xs text-[#687871]">Đang tải nhật ký chăm sóc...</li>
+                ) : selectedLead.notes.length === 0 ? (
                   <li className="text-xs text-[#687871]">Chưa có ghi chú chăm sóc nào.</li>
                 ) : (
                   selectedLead.notes.map((note) => (

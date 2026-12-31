@@ -38,10 +38,11 @@ service cloud.firestore {
     }
 
     function isPartner() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
       return isVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner'
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+        && exists(profilePath)
+        && get(profilePath).data.role == 'partner'
+        && get(profilePath).data.status == 'active';
     }
 
     // --- Validation Blueprints (Synced verbatim with firebase-blueprint.json) ---
@@ -150,9 +151,10 @@ service cloud.firestore {
 
     function isValidAppointment(data) {
       return data.keys().hasAll(['time', 'customerName', 'detail', 'status', 'subdivision', 'createdAt'])
-        && data.keys().hasOnly(['time', 'customerName', 'detail', 'status', 'subdivision', 'createdAt'])
+        && data.keys().hasOnly(['time', 'customerName', 'customerUid', 'detail', 'status', 'subdivision', 'createdAt'])
         && data.time is string && data.time.size() >= 4 && data.time.size() <= 20
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && (!('customerUid' in data) || (data.customerUid is string && data.customerUid.size() <= 128 && data.customerUid.matches('^[a-zA-Z0-9_\\-]*$')))
         && data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 160
         && data.status is string && data.status in ['Hẹn xem dự án', 'Gọi tư vấn', 'Ký đặt cọc', 'Hoàn thành']
         && data.subdivision is string && data.subdivision in ['A', 'B', 'C', 'D', 'Tất cả']
@@ -179,7 +181,7 @@ service cloud.firestore {
           'domain', 'seoTitle', 'hotline', 'defaultAssignee',
           'accentTheme', 'sectionOrder', 'hiddenSections', 'updatedAt'
         ])
-        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+        && data.domain is string && data.domain.size() <= 120
         && data.seoTitle is string && data.seoTitle.size() >= 3 && data.seoTitle.size() <= 140
         && data.hotline is string && data.hotline.size() >= 3 && data.hotline.size() <= 40
         && data.defaultAssignee is string && data.defaultAssignee.size() >= 2 && data.defaultAssignee.size() <= 80
@@ -245,10 +247,10 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- 0. User Profiles (3-Role RBAC Registry; Self-Registration Locked to Customer) ---
+    // --- 0. User Profiles (Owner-only PII isolation; Self-registration locked to Customer) ---
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
-      allow list: if isAdmin();
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow list: if isVerified() && isAdmin();
 
       allow create: if isValidId(userId)
         && isVerified()
@@ -256,13 +258,13 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
-          || (
+          (
             request.auth.uid == userId
             && incoming().role == 'customer'
             && incoming().status == 'active'
             && incoming().partnerCode == ''
           )
+          || isAdmin()
         );
 
       allow update: if isValidId(userId)
@@ -273,103 +275,117 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'requestedRole', 'agencyName', 'partnerCode', 'status', 'displayName', 'phone', 'updatedAt']))
-          || (
+          (
             request.auth.uid == userId
             && incoming().role == existing().role
             && incoming().status == existing().status
             && incoming().partnerCode == existing().partnerCode
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'requestedRole', 'agencyName', 'updatedAt'])
           )
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'requestedRole', 'agencyName', 'partnerCode', 'status', 'displayName', 'phone', 'updatedAt'])
+          )
         );
 
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isVerified() && isAdmin();
     }
 
     // --- 0b. Customer Saved Units (Strictly Owner-Scoped or Admin) ---
     match /customerFavorites/{favId} {
-      allow get: if isValidId(favId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
-      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow get: if isValidId(favId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isValidId(favId)
         && isVerified()
         && isValidCustomerFavorite(incoming())
         && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(favId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+      allow delete: if isValidId(favId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
     }
 
     // --- 0c. Partner Referrals (Partner owns their referrals; Admin manages status/commission) ---
     match /partnerReferrals/{referralId} {
-      allow get: if isValidId(referralId) && (isAdmin() || (isPartner() && existing().partnerUid == request.auth.uid));
-      allow list: if isAdmin() || (isPartner() && resource.data.partnerUid == request.auth.uid);
+      allow get: if isValidId(referralId) && isVerified() && (
+        (existing().partnerUid == request.auth.uid && isPartner())
+        || isAdmin()
+      );
+      allow list: if isVerified() && (
+        (resource.data.partnerUid == request.auth.uid && isPartner())
+        || isAdmin()
+      );
       allow create: if isValidId(referralId)
+        && isVerified()
         && isValidPartnerReferral(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
-          || (
-            isPartner()
-            && incoming().partnerUid == request.auth.uid
+          (
+            incoming().partnerUid == request.auth.uid
             && incoming().status == 'Mới gửi'
+            && isPartner()
           )
+          || isAdmin()
         );
       allow update: if isValidId(referralId)
+        && isVerified()
         && isValidPartnerReferral(incoming())
-        && isAdmin()
         && incoming().partnerUid == existing().partnerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'commissionRate', 'unitCode', 'interest', 'updatedAt']);
-      allow delete: if isValidId(referralId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'commissionRate', 'unitCode', 'interest', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(referralId) && isVerified() && isAdmin();
     }
 
-    // --- 1. Leads (PII isolated to Admins; Public or Partner validated lead submission) ---
+    // --- 1. Leads (PII isolated to Admins; Public UTM or Partner validated lead submission) ---
     match /leads/{leadId} {
-      allow get: if isValidId(leadId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(leadId) && isVerified() && isAdmin();
+      allow list: if isVerified() && isAdmin();
 
       allow create: if isValidId(leadId)
         && isValidLead(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
-          || (
+          (
             incoming().status == 'Khách mới'
-            && incoming().source == 'Web dự án'
+            && incoming().source in ['Web dự án', 'Facebook', 'Zalo', 'Hotline', 'Giới thiệu', 'Sự kiện']
           )
           || (
-            isPartner()
+            isVerified()
             && incoming().status == 'Khách mới'
             && incoming().source == 'Đối tác'
+            && isPartner()
           )
+          || isAdmin()
         );
 
       allow update: if isValidId(leadId)
+        && isVerified()
         && isValidLead(incoming())
-        && isAdmin()
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignee', 'nextFollowUp', 'interest', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'source', 'interest', 'status', 'assignee', 'nextFollowUp', 'updatedAt'])
-        );
+        )
+        && isAdmin();
 
-      allow delete: if isValidId(leadId) && isAdmin();
+      allow delete: if isValidId(leadId) && isVerified() && isAdmin();
 
       match /notes/{noteId} {
-        allow get: if isValidId(leadId) && isValidId(noteId) && isAdmin()
+        allow get: if isValidId(leadId) && isValidId(noteId) && isVerified() && isAdmin()
           && exists(/databases/$(database)/documents/leads/$(leadId));
-        allow list: if isValidId(leadId) && isAdmin()
+        allow list: if isValidId(leadId) && isVerified() && isAdmin()
           && exists(/databases/$(database)/documents/leads/$(leadId));
         allow create: if isValidId(leadId) && isValidId(noteId)
+          && isVerified()
           && isValidLeadNote(incoming(), leadId)
           && incoming().createdAt == request.time
           && isAdmin()
           && exists(/databases/$(database)/documents/leads/$(leadId));
         allow update: if false;
-        allow delete: if isValidId(leadId) && isValidId(noteId) && isAdmin()
+        allow delete: if isValidId(leadId) && isValidId(noteId) && isVerified() && isAdmin()
           && exists(/databases/$(database)/documents/leads/$(leadId));
       }
     }
@@ -379,113 +395,136 @@ service cloud.firestore {
       allow get: if isValidId(unitId);
       allow list: if resource.data.subdivision in ['A', 'B', 'C', 'D'];
       allow create: if isValidId(unitId)
+        && isVerified()
         && isValidUnit(incoming())
         && incoming().updatedAt == request.time
         && isAdmin();
       allow update: if isValidId(unitId)
+        && isVerified()
         && isValidUnit(incoming())
         && incoming().updatedAt == request.time
-        && isAdmin()
         && (
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'price', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['code', 'type', 'lotSpec', 'subdivision', 'price', 'status', 'viewType', 'updatedAt'])
-        );
-      allow delete: if isValidId(unitId) && isAdmin();
+        )
+        && isAdmin();
+      allow delete: if isValidId(unitId) && isVerified() && isAdmin();
     }
 
-    // --- 3. Appointments (Internal CRM, Admin only; verified customer can book visit) ---
+    // --- 3. Appointments (Customers read/book only their own via customerUid; Admin manages all) ---
     match /appointments/{appointmentId} {
-      allow get: if isValidId(appointmentId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(appointmentId) && isVerified() && (
+        ('customerUid' in existing() && existing().customerUid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.customerUid == request.auth.uid
+        || isAdmin()
+      );
       allow create: if isValidId(appointmentId)
+        && isVerified()
         && isValidAppointment(incoming())
+        && 'customerUid' in incoming()
         && incoming().createdAt == request.time
-        && (isAdmin() || (isVerified() && incoming().status == 'Hẹn xem dự án'));
+        && (
+          (incoming().customerUid == request.auth.uid && incoming().status == 'Hẹn xem dự án')
+          || isAdmin()
+        );
       allow update: if isValidId(appointmentId)
+        && isVerified()
         && isValidAppointment(incoming())
         && incoming().createdAt == existing().createdAt
-        && isAdmin()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['time', 'customerName', 'detail', 'status', 'subdivision']);
-      allow delete: if isValidId(appointmentId) && isAdmin();
+        && (!('customerUid' in existing()) || incoming().customerUid == existing().customerUid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['time', 'customerName', 'detail', 'status', 'subdivision'])
+        && isAdmin();
+      allow delete: if isValidId(appointmentId) && isVerified() && isAdmin();
     }
 
     // --- 4. Deals (Internal Sales Pipeline, Admin only) ---
     match /deals/{dealId} {
-      allow get: if isValidId(dealId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(dealId) && isVerified() && isAdmin();
+      allow list: if isVerified() && isAdmin();
       allow create: if isValidId(dealId)
+        && isVerified()
         && isValidDeal(incoming())
         && incoming().updatedAt == request.time
         && isAdmin();
       allow update: if isValidId(dealId)
+        && isVerified()
         && isValidDeal(incoming())
         && incoming().updatedAt == request.time
-        && isAdmin()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'valueLabel', 'staffName', 'updatedAt']);
-      allow delete: if isValidId(dealId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'valueLabel', 'staffName', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(dealId) && isVerified() && isAdmin();
     }
 
-    // --- 5. Site Configuration (Public read for website rendering, Admin write) ---
+    // --- 5. Site Configuration (Public read of 'main' only, Admin write) ---
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId);
-      allow list: if isAdmin();
+      allow get: if isValidId(configId) && (configId == 'main' || isAdmin());
+      allow list: if isVerified() && isAdmin();
       allow create: if isValidId(configId)
+        && isVerified()
         && isValidSiteConfig(incoming())
         && incoming().updatedAt == request.time
         && isAdmin();
       allow update: if isValidId(configId)
+        && isVerified()
         && isValidSiteConfig(incoming())
         && incoming().updatedAt == request.time
-        && isAdmin()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'domain', 'seoTitle', 'hotline', 'defaultAssignee',
           'accentTheme', 'sectionOrder', 'hiddenSections', 'updatedAt'
-        ]);
+        ])
+        && isAdmin();
       allow delete: if false;
     }
 
     // --- 6. Project News (Public reads published only, Admin manages all) ---
     match /news/{articleId} {
-      allow get: if isValidId(articleId) && (resource.data.published == true || isAdmin());
+      allow get: if isValidId(articleId) && (existing().published == true || isAdmin());
       allow list: if resource.data.published == true || isAdmin();
       allow create: if isValidId(articleId)
+        && isVerified()
         && isValidNewsArticle(incoming())
         && incoming().createdAt == request.time
         && isAdmin();
       allow update: if isValidId(articleId)
+        && isVerified()
         && isValidNewsArticle(incoming())
         && incoming().createdAt == existing().createdAt
-        && isAdmin()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'dateLabel', 'category', 'published']);
-      allow delete: if isValidId(articleId) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'dateLabel', 'category', 'published'])
+        && isAdmin();
+      allow delete: if isValidId(articleId) && isVerified() && isAdmin();
     }
 
-    // --- 7. Admins Registry (Admin only, prevents self-privilege escalation) ---
+    // --- 7. Admins Registry (Self-check or Admin only, prevents self-privilege escalation) ---
     match /admins/{adminUid} {
-      allow get: if isValidId(adminUid) && (isAdmin() || (isVerified() && request.auth.uid == adminUid));
-      allow list: if isAdmin();
+      allow get: if isValidId(adminUid) && isVerified() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isVerified() && isAdmin();
       allow create: if isValidId(adminUid)
+        && isVerified()
         && isValidAdminUser(incoming())
         && incoming().createdAt == request.time
         && isAdmin();
       allow update: if isValidId(adminUid)
+        && isVerified()
         && isValidAdminUser(incoming())
         && incoming().createdAt == existing().createdAt
-        && isAdmin()
-        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
-      allow delete: if isValidId(adminUid) && isAdmin();
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName'])
+        && isAdmin();
+      allow delete: if isValidId(adminUid) && isVerified() && isAdmin();
     }
 
-    // --- 8. Property Listings (Partner create/edit always forced to 'Chờ duyệt'; Admin approves/rejects/edits all) ---
+    // --- 8. Property Listings (Partner owns & edits only their own forced to 'Chờ duyệt'; Admin moderates all) ---
     match /listings/{listingId} {
       allow get: if isValidId(listingId) && (
         existing().approvalStatus == 'Đã duyệt'
+        || (isVerified() && existing().authorUid == request.auth.uid && isPartner())
         || isAdmin()
-        || (isPartner() && existing().authorUid == request.auth.uid)
       );
       allow list: if resource.data.approvalStatus == 'Đã duyệt'
-        || isAdmin()
-        || (isPartner() && resource.data.authorUid == request.auth.uid);
+        || (isVerified() && resource.data.authorUid == request.auth.uid && isPartner())
+        || isAdmin();
 
       allow create: if isValidId(listingId)
         && isVerified()
@@ -494,14 +533,14 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().authorUid == request.auth.uid
         && (
-          isAdmin()
-          || (
-            isPartner()
-            && incoming().authorRole == 'partner'
+          (
+            incoming().authorRole == 'partner'
             && incoming().approvalStatus == 'Chờ duyệt'
             && incoming().reviewNote == ''
             && incoming().reviewedBy == ''
+            && isPartner()
           )
+          || isAdmin()
         );
 
       allow update: if isValidId(listingId)
@@ -513,16 +552,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (
-            isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
-              'priceLabel', 'areaLabel', 'bedrooms', 'agencyName', 'approvalStatus',
-              'reviewNote', 'reviewedBy', 'imageSrc', 'updatedAt'
-            ])
-          )
-          || (
-            isPartner()
-            && existing().authorUid == request.auth.uid
+            existing().authorUid == request.auth.uid
             && incoming().approvalStatus == 'Chờ duyệt'
             && incoming().reviewNote == ''
             && incoming().reviewedBy == ''
@@ -531,11 +561,24 @@ service cloud.firestore {
               'priceLabel', 'areaLabel', 'bedrooms', 'agencyName', 'approvalStatus',
               'reviewNote', 'reviewedBy', 'imageSrc', 'updatedAt'
             ])
+            && isPartner()
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'projectName', 'subdivision', 'unitCode', 'title', 'description',
+              'priceLabel', 'areaLabel', 'bedrooms', 'agencyName', 'approvalStatus',
+              'reviewNote', 'reviewedBy', 'imageSrc', 'updatedAt'
+            ])
+            && isAdmin()
           )
         );
 
       allow delete: if isValidId(listingId)
-        && (isAdmin() || (isPartner() && existing().authorUid == request.auth.uid));
+        && isVerified()
+        && (
+          (existing().authorUid == request.auth.uid && isPartner())
+          || isAdmin()
+        );
     }
   }
 }

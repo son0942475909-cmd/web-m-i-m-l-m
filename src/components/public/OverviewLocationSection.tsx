@@ -2,16 +2,19 @@ import React, { useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Award,
   CalendarCheck2,
   Droplets,
   Footprints,
   Landmark,
   MapPin,
+  Maximize2,
   Navigation,
   Route,
   Sparkles,
+  X,
 } from 'lucide-react';
-import { MY_LAM_PHOTOS } from '../../data/myLamPhotos';
+import { CURATED_PROJECT_MEDIA, MY_LAM_PHOTOS } from '../../data/myLamPhotos';
 import {
   MY_LAM_DISTANCES,
   MY_LAM_INVESTMENT_FACTS,
@@ -20,6 +23,75 @@ import {
 import { cardSources, thumbnail } from './photoDelivery';
 import { gate, mediaLinks } from './tour/itinerary';
 import { SmoothImage } from '../shared/SmoothImage';
+import { ProjectDialog } from './ProjectDialog';
+
+interface ProofZoomItem {
+  title: string;
+  caption: string;
+  src: string;
+  width: number;
+  height: number;
+}
+
+const MINERAL_SPEC_CARDS: ProofZoomItem[] = [
+  {
+    title: 'Nhiệt độ tự nhiên tại nguồn 63–65°C',
+    caption: 'Nguồn khoáng nóng sâu tự nhiên ổn định quanh năm tại vùng suối khoáng Mỹ Lâm.',
+    src: CURATED_PROJECT_MEDIA.mineralTemp63.src,
+    width: CURATED_PROJECT_MEDIA.mineralTemp63.width,
+    height: CURATED_PROJECT_MEDIA.mineralTemp63.height,
+  },
+  {
+    title: 'Axit Metasilicic 100–123 mg/L',
+    caption: 'Vượt ngưỡng chuẩn Onsen Nhật Bản, hỗ trợ dưỡng ẩm và phục hồi làn da.',
+    src: CURATED_PROJECT_MEDIA.mineralMetasilicic.src,
+    width: CURATED_PROJECT_MEDIA.mineralMetasilicic.width,
+    height: CURATED_PROJECT_MEDIA.mineralMetasilicic.height,
+  },
+  {
+    title: 'Hàm lượng H₂S 2,1–2,2 mg/L',
+    caption: 'Đạt ngưỡng suối khoáng trị liệu giúp thư giãn cơ khớp và tuần hoàn.',
+    src: CURATED_PROJECT_MEDIA.mineralH2S.src,
+    width: CURATED_PROJECT_MEDIA.mineralH2S.width,
+    height: CURATED_PROJECT_MEDIA.mineralH2S.height,
+  },
+];
+
+const ONSEN_CERT_ITEM: ProofZoomItem = {
+  title: 'Chứng nhận hội viên Hiệp hội Onsen Nhật Bản',
+  caption:
+    'Thư chấp thuận hội viên ngày 14/12/2026 cấp cho Vinpearl Seiko Onsen Tuyên Quang tại phường Mỹ Lâm.',
+  src: CURATED_PROJECT_MEDIA.onsenCertificate.src,
+  width: CURATED_PROJECT_MEDIA.onsenCertificate.width,
+  height: CURATED_PROJECT_MEDIA.onsenCertificate.height,
+};
+
+const LOCATION_VIEWS = [
+  {
+    id: 'ql37',
+    label: 'Quốc lộ 37 (12/2026)',
+    credit: 'Ảnh flycam thực tế · Tháng 12/2026',
+    caption: 'Trục Quốc lộ 37 kết nối thẳng vào cửa ngõ quần thể nghỉ dưỡng Vinhomes Mỹ Lâm',
+    alt: 'Ảnh flycam thực tế trục Quốc lộ 37 dẫn thẳng vào quần thể Vinhomes Mỹ Lâm',
+    src: CURATED_PROJECT_MEDIA.realQl37Drone.src,
+    srcSet: undefined,
+    width: CURATED_PROJECT_MEDIA.realQl37Drone.width,
+    height: CURATED_PROJECT_MEDIA.realQl37Drone.height,
+    objectClass: 'object-cover object-center',
+  },
+  {
+    id: 'approach',
+    label: 'Lối vào nghỉ dưỡng',
+    credit: 'Lối vào khu nghỉ dưỡng · Ảnh: SSM Group',
+    caption: 'Kết nối trực tiếp tuyến đường nối Mỹ Lâm 8,9 km và Quốc lộ 37',
+    alt: 'Con đường qua cầu dẫn vào khu nghỉ dưỡng Vinpearl Mỹ Lâm',
+    src: MY_LAM_PHOTOS.approachRoad.src,
+    srcSet: cardSources(MY_LAM_PHOTOS.approachRoad.src),
+    width: MY_LAM_PHOTOS.approachRoad.width,
+    height: MY_LAM_PHOTOS.approachRoad.height,
+    objectClass: 'object-cover object-[64%_55%]',
+  },
+] as const;
 
 const HOT_SPRING_ANGLES = [
   {
@@ -88,8 +160,11 @@ export function OverviewLocationSection({
   showTour,
 }: OverviewLocationSectionProps) {
   const [activeAngleIdx, setActiveAngleIdx] = useState(0);
+  const [locationViewIdx, setLocationViewIdx] = useState(0);
+  const [zoomProof, setZoomProof] = useState<ProofZoomItem | null>(null);
   const currentAngle = HOT_SPRING_ANGLES[activeAngleIdx];
   const currentPhoto = MY_LAM_PHOTOS[currentAngle.key];
+  const currentLocationView = LOCATION_VIEWS[locationViewIdx];
   const gateLinks = mediaLinks(gate);
 
   return (
@@ -238,6 +313,81 @@ export function OverviewLocationSection({
               </div>
             </div>
           </div>
+
+          {/* Bảo chứng nguồn khoáng Mỹ Lâm · Chứng nhận Hiệp hội Onsen Nhật Bản & 3 chỉ số khoáng */}
+          <div
+            data-testid="mineral-proof-showcase"
+            className="mt-12 lg:mt-16 pt-10 lg:pt-12 border-t border-[#E4DFD6] space-y-6"
+          >
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2">
+                <p className="ml-eyebrow !mb-0 inline-flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[#805C29]" aria-hidden="true" />
+                  Bảo chứng từ Nhật Bản · Hiệp hội Onsen Nhật Bản
+                </p>
+                <h3 className="font-display text-2xl lg:text-4xl font-semibold text-[#12201C] leading-[1.15]">
+                  Giải mã mạch khoáng Mỹ Lâm
+                </h3>
+              </div>
+              <p className="text-xs sm:text-sm text-[#52605A] max-w-md leading-relaxed">
+                Vinpearl Seiko Onsen Tuyên Quang được chấp thuận hội viên Hiệp hội Onsen Nhật Bản
+                (14/12/2026). Chạm vào từng thẻ để xem phóng to bản gốc.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setZoomProof(ONSEN_CERT_ITEM)}
+              className="ml-card group relative block w-full rounded-2xl overflow-hidden border border-[#DFD7CC] bg-[#0E2823] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143]"
+              aria-label={`Phóng to: ${ONSEN_CERT_ITEM.title}`}
+            >
+              <div className="relative aspect-[2/1] w-full overflow-hidden">
+                <SmoothImage
+                  src={ONSEN_CERT_ITEM.src}
+                  alt={ONSEN_CERT_ITEM.title}
+                  fallbackLabel={ONSEN_CERT_ITEM.title}
+                  width={ONSEN_CERT_ITEM.width}
+                  height={ONSEN_CERT_ITEM.height}
+                  wrapperClassName="absolute inset-0 w-full h-full"
+                  className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.015]"
+                />
+                <span className="absolute top-3 right-3 sm:top-4 sm:right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0C2925]/85 text-white text-[11px] font-semibold border border-white/20 backdrop-blur-sm">
+                  <Maximize2 className="w-3.5 h-3.5 text-[#F4D598]" aria-hidden="true" />
+                  Xem chứng nhận
+                </span>
+              </div>
+            </button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-5">
+              {MINERAL_SPEC_CARDS.map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={() => setZoomProof(card)}
+                  className="ml-card group flex flex-col rounded-2xl overflow-hidden border border-[#E4DFD6] bg-white text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143]"
+                  aria-label={`Phóng to thông số khoáng: ${card.title}`}
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-[#0E2823]">
+                    <SmoothImage
+                      src={card.src}
+                      alt={card.title}
+                      fallbackLabel={card.title}
+                      width={card.width}
+                      height={card.height}
+                      wrapperClassName="absolute inset-0 w-full h-full"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <p className="text-sm font-semibold text-[#12201C] group-hover:text-[#1B4332] transition-colors">
+                      {card.title}
+                    </p>
+                    <p className="text-xs text-[#52605A] leading-relaxed">{card.caption}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
       )}
 
@@ -288,27 +438,55 @@ export function OverviewLocationSection({
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-              <div className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-[#192823] aspect-[4/3] lg:aspect-auto lg:min-h-[320px] border border-[#E4DFD6] shadow-[var(--shadow-card)]">
-                <SmoothImage
-                  src={MY_LAM_PHOTOS.approachRoad.src}
-                  srcSet={cardSources(MY_LAM_PHOTOS.approachRoad.src)}
-                  sizes="(max-width: 1023px) 100vw, 40vw"
-                  alt="Con đường qua cầu dẫn vào khu nghỉ dưỡng Vinpearl Mỹ Lâm"
-                  fallbackLabel="Lối vào khu nghỉ dưỡng Vinpearl Mỹ Lâm"
-                  width={MY_LAM_PHOTOS.approachRoad.width}
-                  height={MY_LAM_PHOTOS.approachRoad.height}
-                  referrerPolicy="no-referrer"
-                  wrapperClassName="absolute inset-0 w-full h-full"
-                  className="w-full h-full object-cover object-[64%_55%]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#071916]/85 via-[#071916]/15 to-transparent pointer-events-none" />
-                <div className="absolute bottom-4 left-4 right-4 text-white">
-                  <p className="text-[11px] text-[#F4D598] font-medium">
-                    Lối vào khu nghỉ dưỡng · Ảnh: SSM Group
-                  </p>
-                  <p className="text-sm font-medium mt-0.5 leading-snug">
-                    Kết nối trực tiếp tuyến đường nối Mỹ Lâm 8,9 km và Quốc lộ 37
-                  </p>
+              <div className="lg:col-span-5 flex flex-col gap-2.5">
+                <div className="flex-1 flex flex-col rounded-2xl overflow-hidden bg-[#0E2823] border border-[#E4DFD6] shadow-[var(--shadow-card)]">
+                  <div className="relative flex-1 aspect-[16/10] lg:aspect-auto lg:min-h-[250px] overflow-hidden bg-[#192823]">
+                    <SmoothImage
+                      key={currentLocationView.id}
+                      src={currentLocationView.src}
+                      srcSet={currentLocationView.srcSet}
+                      sizes="(max-width: 1023px) 100vw, 40vw"
+                      alt={currentLocationView.alt}
+                      fallbackLabel={currentLocationView.label}
+                      width={currentLocationView.width}
+                      height={currentLocationView.height}
+                      referrerPolicy="no-referrer"
+                      wrapperClassName="absolute inset-0 w-full h-full"
+                      className={`w-full h-full ${currentLocationView.objectClass}`}
+                    />
+                  </div>
+                  <div className="px-4 py-3.5 text-white border-t border-white/10">
+                    <p className="text-[11px] text-[#F4D598] font-medium">
+                      {currentLocationView.credit}
+                    </p>
+                    <p className="text-sm font-medium mt-0.5 leading-snug text-white/95">
+                      {currentLocationView.caption}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2EFE8] border border-[#E4DFD6]"
+                  role="group"
+                  aria-label="Chọn góc nhìn vị trí kết nối"
+                >
+                  {LOCATION_VIEWS.map((view, idx) => {
+                    const active = idx === locationViewIdx;
+                    return (
+                      <button
+                        key={view.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setLocationViewIdx(idx)}
+                        className={`min-h-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-white text-[#12201C] shadow-sm'
+                            : 'text-[#52605A] hover:text-[#12201C]'
+                        }`}
+                      >
+                        {view.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -356,6 +534,40 @@ export function OverviewLocationSection({
             </div>
           </div>
         </section>
+      )}
+
+      {zoomProof && (
+        <ProjectDialog
+          className="bg-[#0A1210]/94 flex items-center justify-center p-3 sm:p-6"
+          aria-label={zoomProof.title}
+          onDismiss={() => setZoomProof(null)}
+        >
+          <div className="max-w-4xl w-full bg-[#12201C] rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/10 text-white shrink-0">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">{zoomProof.title}</p>
+                <p className="text-xs text-white/75 truncate">{zoomProof.caption}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng ảnh phóng to"
+                onClick={() => setZoomProof(null)}
+                className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-black flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+              <img
+                src={zoomProof.src}
+                alt={zoomProof.title}
+                width={zoomProof.width}
+                height={zoomProof.height}
+                className="w-full h-auto max-h-[74vh] object-contain"
+              />
+            </div>
+          </div>
+        </ProjectDialog>
       )}
     </>
   );

@@ -14,7 +14,14 @@ const UNIT_TYPES: UnitType[] = [
 ];
 
 export function InventoryView() {
-  const { units, updateUnitStatus, updateUnitPrice, addUnit } = useSpringTown();
+  const {
+    units,
+    updateUnitStatus,
+    updateUnitPrice,
+    addUnit,
+    pagination,
+    loadMoreCollection,
+  } = useSpringTown();
 
   const [subdivision, setSubdivision] = useState<SubdivisionId | 'ALL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<UnitStatus | 'ALL'>('ALL');
@@ -252,9 +259,21 @@ export function InventoryView() {
               </tbody>
             </table>
           </div>
-          <div className="px-5 py-3 border-t border-[#E6EBE8] bg-[#FAFBF9] text-xs text-[#687871]">
-            Cột Giá để “—” cho tới khi có bảng giá chính thức; bấm trực tiếp vào giá hoặc trạng thái
-            để cập nhật.
+          <div className="px-5 py-3 border-t border-[#E6EBE8] bg-[#FAFBF9] flex flex-wrap items-center justify-between gap-3 text-xs text-[#687871]">
+            <span>
+              Cột Giá để “—” cho tới khi có bảng giá chính thức; bấm trực tiếp vào giá hoặc trạng
+              thái để cập nhật.
+            </span>
+            {pagination.units.hasMore && (
+              <button
+                type="button"
+                disabled={pagination.units.loading}
+                onClick={() => void loadMoreCollection('units')}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer shrink-0"
+              >
+                {pagination.units.loading ? 'Đang tải...' : 'Tải thêm mã căn'}
+              </button>
+            )}
           </div>
         </div>
 

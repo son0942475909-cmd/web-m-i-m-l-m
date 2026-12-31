@@ -1,0 +1,23 @@
+# Dependencies & build outputs (rebuilt cleanly in container)
+node_modules/
+dist/
+dist-server/
+build/
+coverage/
+
+# AI Studio conversation cache & raw uploaded chat attachments
+.aistudio/
+public/assets/aistudio/
+.playwright-cli/
+
+# Runtime logs, local secrets, and editor/OS files
+security-logs/
+server/data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.git/
+bun.lock
+

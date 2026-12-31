@@ -16,7 +16,7 @@ import type {
   Unit,
   UserAccountProfile,
 } from '../types/realEstate';
-import { MY_LAM_PHOTOS } from './myLamPhotos';
+import { CURATED_PROJECT_MEDIA, MY_LAM_PHOTOS } from './myLamPhotos';
 import { MY_LAM_HOME_TITLE } from './myLamFacts';
 
 /** Phối cảnh minh họa cũ: chỉ dùng cho phân khu, tin mẫu và nơi chưa có ảnh thật. */
@@ -59,11 +59,11 @@ export const SUBDIVISIONS: SubdivisionMeta[] = [
     name: 'Phân khu A · Ven hồ',
     area: 'Trên 140 ha',
     pinAreaLabel: '>140 ha',
-    positionLabel: 'Tây Bắc · ven hồ',
+    positionLabel: 'Tây Bắc · ven hồ (Tiên Cảnh)',
     highlight: 'Không gian mặt nước phía Tây Bắc',
     description:
-      'Bố trí phía Tây Bắc dự án, bám theo hệ thống hồ và mặt nước cảnh quan. Số lượng căn chính thức chưa công bố.',
-    image: PROJECT_IMAGES.lakeVilla,
+      'Bố trí phía Tây Bắc dự án, bám theo hệ thống hồ và bán đảo mặt nước cảnh quan. Số lượng căn chính thức chưa công bố.',
+    image: CURATED_PROJECT_MEDIA.realZoneADrone.src,
     distribution: { available: 46, reserved: 22, deposited: 14, sold: 18 },
   },
   {
@@ -71,11 +71,11 @@ export const SUBDIVISIONS: SubdivisionMeta[] = [
     name: 'Phân khu B · Núi rừng',
     area: 'Trên 140 ha',
     pinAreaLabel: '>140 ha',
-    positionLabel: 'Phía Nam · núi rừng',
+    positionLabel: 'Phía Nam · núi rừng (Rừng Ngọc)',
     highlight: 'Không gian rừng xanh phía Nam',
     description:
       'Nằm phía Nam dự án, tiếp giáp địa hình núi rừng và gắn với vùng du lịch suối khoáng nóng Mỹ Lâm. Cơ cấu căn chi tiết chờ công bố mở bán.',
-    image: PROJECT_IMAGES.forestOnsen,
+    image: CURATED_PROJECT_MEDIA.realZoneBDrone.src,
     distribution: { available: 52, reserved: 19, deposited: 12, sold: 17 },
   },
   {
@@ -83,11 +83,11 @@ export const SUBDIVISIONS: SubdivisionMeta[] = [
     name: 'Phân khu C · Đồi & sân golf',
     area: 'Trên 200 ha',
     pinAreaLabel: '>200 ha',
-    positionLabel: 'Trung tâm · đồi & golf',
+    positionLabel: 'Trung tâm · đồi & golf (Đồi Quý Tộc)',
     highlight: 'Gắn sân golf 18 hố ~109 ha',
     description:
       'Trải rộng khu vực trung tâm với địa thế đồi cao ôm quanh sân golf 18 hố (~109 ha). Bảng hàng chính thức chưa công bố.',
-    image: PROJECT_IMAGES.golfMansion,
+    image: CURATED_PROJECT_MEDIA.realZoneCDrone.src,
     distribution: { available: 38, reserved: 25, deposited: 16, sold: 21 },
   },
   {
@@ -95,18 +95,31 @@ export const SUBDIVISIONS: SubdivisionMeta[] = [
     name: 'Phân khu D · Giáp QL37',
     area: 'Khoảng 52 ha',
     pinAreaLabel: '~52 ha',
-    positionLabel: 'Phía Bắc · giáp QL37',
+    positionLabel: 'Phía Bắc · giáp QL37 (Hồ Suối Mơ)',
     highlight: 'Cửa ngõ giao thương Quốc lộ 37',
     description:
-      'Tọa lạc phía Bắc tiếp giáp Quốc lộ 37, đóng vai trò cửa ngõ đón khách du lịch vào quần thể suối khoáng nóng Mỹ Lâm.',
-    image: PROJECT_IMAGES.resortAerial,
+      'Tọa lạc phía Bắc tiếp giáp Quốc lộ 37 và hồ Suối Mơ, đóng vai trò cửa ngõ đón khách du lịch vào quần thể suối khoáng nóng Mỹ Lâm.',
+    image: CURATED_PROJECT_MEDIA.realZoneDDrone.src,
     distribution: { available: 41, reserved: 20, deposited: 15, sold: 24 },
   },
 ];
 
-export type GalleryCategory = 'Khách sạn' | 'Khoáng nóng' | 'Vui chơi' | 'Phối cảnh';
+export type GalleryCategory =
+  | 'Thực tế 12/2026'
+  | 'Vin New Horizon'
+  | 'Khoáng nóng'
+  | 'Khách sạn'
+  | 'Vui chơi'
+  | 'Quy hoạch';
 
-export const GALLERY_CATEGORIES: GalleryCategory[] = ['Khách sạn', 'Khoáng nóng', 'Vui chơi', 'Phối cảnh'];
+export const GALLERY_CATEGORIES: GalleryCategory[] = [
+  'Thực tế 12/2026',
+  'Vin New Horizon',
+  'Khoáng nóng',
+  'Khách sạn',
+  'Vui chơi',
+  'Quy hoạch',
+];
 
 export interface GalleryPhoto {
   id: string;
@@ -114,9 +127,11 @@ export interface GalleryPhoto {
   category: GalleryCategory;
   caption: string;
   src: string;
-  srcSet: string;
+  srcSet?: string;
   width: number;
   height: number;
+  fit?: 'cover' | 'contain';
+  objectPosition?: string;
 }
 
 function galleryPhoto(
@@ -129,24 +144,195 @@ function galleryPhoto(
   return { id: `gal-${key}`, title, category, caption, src, srcSet, width, height };
 }
 
+function curatedGalleryPhoto(
+  key: keyof typeof CURATED_PROJECT_MEDIA,
+  title: string,
+  category: GalleryCategory,
+  caption: string,
+  objectPosition?: string,
+): GalleryPhoto {
+  const item = CURATED_PROJECT_MEDIA[key];
+  return {
+    id: `gal-${key}`,
+    title,
+    category,
+    caption,
+    src: item.src,
+    width: item.width,
+    height: item.height,
+    fit: 'fit' in item ? item.fit : undefined,
+    objectPosition,
+  };
+}
+
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
-  galleryPhoto('vinpearl', 'Vinpearl Resort Tuyên Quang', 'Khách sạn', 'Khách sạn 235 phòng theo phong cách Nhật Bản.'),
-  galleryPhoto('seikoOnsen', 'Vinpearl Seiko Onsen', 'Khoáng nóng', 'Mặt trước khu tắm khoáng lúc chiều tối.'),
-  galleryPhoto('vinwonders', 'VinWonders Tuyên Quang', 'Vui chơi', 'Một góc công viên nhìn từ trên cao.'),
-  galleryPhoto('jTown', 'Phố thương mại J-Town', 'Vui chơi', 'Dãy nhà phố mái cong kiểu Nhật, nhìn về phía núi.'),
-  galleryPhoto('wavePool', 'Hồ nước có mái gỗ hình sóng', 'Khoáng nóng', 'Hồ ngoài trời trong khu tắm khoáng.'),
-  galleryPhoto('kingRoom', 'Phòng giường lớn', 'Khách sạn', 'Phòng nghỉ có cửa kính nhìn ra núi.'),
-  galleryPhoto('stonePool', 'Bể đá ngoài trời', 'Khoáng nóng', 'Bể ngâm viền đá tự nhiên giữa vườn cây.'),
-  galleryPhoto('overview', 'Phối cảnh toàn khu', 'Phối cảnh', 'Hình dựng bằng máy tính, có thể thay đổi khi xây dựng.'),
-  galleryPhoto('bambooPool', 'Bể xối ống tre', 'Khoáng nóng', 'Nước chảy qua các ống tre xuống bể đá.'),
-  galleryPhoto('vinpearlStone', 'Bia đá trước Vinpearl', 'Khách sạn', 'Bia đá ghi tên khu nghỉ dưỡng ở lối vào.'),
-  galleryPhoto('redBridge', 'Cầu đỏ ở VinWonders', 'Vui chơi', 'Cầu cong sơn đỏ dẫn vào khu trò chơi.'),
-  galleryPhoto('sauna', 'Phòng xông hơi', 'Khoáng nóng', 'Phòng xông ốp gỗ lượn sóng.'),
-  galleryPhoto('carousel', 'Vòng quay ngựa gỗ', 'Vui chơi', 'Một trong các trò chơi ở VinWonders.'),
-  galleryPhoto('tatami', 'Phòng trải chiếu Tatami', 'Khoáng nóng', 'Phòng ngồi bệt kiểu Nhật để nghỉ chân.'),
-  galleryPhoto('livingRoom', 'Phòng khách trong khách sạn', 'Khách sạn', 'Phòng khách với tranh tường lớn.'),
-  galleryPhoto('twinRoom', 'Phòng hai giường', 'Khách sạn', 'Phòng có ban công nhìn ra sườn đồi.'),
-  galleryPhoto('vinmec', 'Phối cảnh Vinmec', 'Phối cảnh', 'Hình dựng bằng máy tính của bệnh viện Vinmec.'),
+  curatedGalleryPhoto(
+    'realOverviewDrone',
+    'Toàn cảnh thực tế quần thể Mỹ Lâm',
+    'Thực tế 12/2026',
+    'Ảnh flycam tháng 12/2026: Seiko Onsen, Vinpearl Resort, VinWonders và phố J-Town đã hoàn thiện.',
+  ),
+  curatedGalleryPhoto(
+    'realSeikoOnsenDrone',
+    'Vinpearl Seiko Onsen từ trên cao',
+    'Khoáng nóng',
+    'Tổ hợp tắm khoáng chuẩn Nhật 3,9 ha với 56 bể tắm và 21 biệt thự khoáng riêng đã đi vào hoạt động.',
+  ),
+  {
+    ...curatedGalleryPhoto(
+      'masterplanAnnotated',
+      'Tổng mặt bằng 9 tiện ích trọng điểm',
+      'Quy hoạch',
+      'Phối cảnh chú thích toàn khu: sân golf 18 hố, Seiko Onsen, VinWonders, Vinmec, J-Town và Vin New Horizon.',
+    ),
+    fit: 'cover',
+  },
+  curatedGalleryPhoto(
+    'realVinpearlResortDrone',
+    'Vinpearl Resort Tuyên Quang (5 sao)',
+    'Khách sạn',
+    'Ảnh thực tế khu nghỉ dưỡng 235 phòng phong cách Nhật Bản giữa thung lũng xanh Mỹ Lâm.',
+  ),
+  curatedGalleryPhoto(
+    'realJTownDrone',
+    'Phố thương mại Nhật Bản J-Town',
+    'Vui chơi',
+    'Ba tuyến phố mái cong kiểu Nhật rực rỡ đèn lồng đã khai trương đón khách từ 19/12/2026.',
+  ),
+  curatedGalleryPhoto(
+    'newHorizonZenGarden',
+    'Vườn thiền & hồ cảnh quan Vin New Horizon',
+    'Vin New Horizon',
+    'Phối cảnh minh họa hồ nước xanh ngọc, cầu gỗ cong và trà đình kiểu Nhật giữa khu an dưỡng.',
+  ),
+  curatedGalleryPhoto(
+    'realNewHorizonFacade',
+    'Vườn cẩm tú cầu Vin New Horizon (Thực tế)',
+    'Vin New Horizon',
+    'Ảnh thực tế kiến trúc gỗ kiểu Nhật và lối dạo vườn cẩm tú cầu tại phân khu nghỉ dưỡng dưỡng lão.',
+  ),
+  curatedGalleryPhoto(
+    'onsenCertificate',
+    'Chứng nhận Hiệp hội Onsen Nhật Bản',
+    'Khoáng nóng',
+    'Thư chấp thuận hội viên ngày 14/12/2026 cho Vinpearl Seiko Onsen Tuyên Quang.',
+  ),
+  curatedGalleryPhoto(
+    'realNewHorizonPanorama',
+    'Toàn cảnh Vin New Horizon bên hồ & núi rừng',
+    'Vin New Horizon',
+    'Phối cảnh chính thức SSM Group: khu an dưỡng tựa núi xanh, hướng mặt hồ cảnh quan yên bình.',
+    '50% 72%',
+  ),
+  curatedGalleryPhoto(
+    'newHorizonWalkway',
+    'Đường dạo bộ dưỡng sinh Vin New Horizon',
+    'Vin New Horizon',
+    'Phối cảnh minh họa tuyến dạo bộ buổi sớm với đèn đá Nhật, cẩm tú cầu và tầm nhìn hồ Mỹ Lâm.',
+  ),
+  curatedGalleryPhoto(
+    'newHorizonCourtyardDusk',
+    'Cảnh quan hoàng hôn Vin New Horizon',
+    'Vin New Horizon',
+    'Phối cảnh minh họa quảng trường nước và trà đình rực sáng ánh đèn ấm lúc chiều muộn.',
+  ),
+  curatedGalleryPhoto(
+    'realNewHorizonDrone',
+    'Toàn cảnh flycam Vin New Horizon (12/2026)',
+    'Vin New Horizon',
+    'Ảnh thực tế khu lưu trú chăm sóc sức khỏe ~240 phòng với hai hồ cảnh quan xanh ngọc và công viên nội khu.',
+  ),
+  curatedGalleryPhoto(
+    'vnhWellnessGym',
+    'Phòng tập dưỡng sinh & phục hồi Vin New Horizon',
+    'Vin New Horizon',
+    'Ảnh thực tế cư dân luyện tập thể chất cùng chuyên viên hỗ trợ tại trung tâm chăm sóc sức khỏe.',
+  ),
+  curatedGalleryPhoto(
+    'vnhBentoDining',
+    'Ẩm thực dưỡng sinh chuẩn Nhật tại Vin New Horizon',
+    'Vin New Horizon',
+    'Ảnh thực tế trải nghiệm set thực đơn bento cân bằng dinh dưỡng được phục vụ tận bàn.',
+    '50% 20%',
+  ),
+  curatedGalleryPhoto(
+    'vnhTrialStayPackages',
+    'Bảng gói trải nghiệm Trial Stay · Vin New Horizon',
+    'Vin New Horizon',
+    'Chi tiết 7 gói lưu trú trải nghiệm 1 ngày, 2N1Đ và 3N2Đ kết hợp Onsen, Vinmec và hoạt động dưỡng sinh.',
+  ),
+  curatedGalleryPhoto(
+    'realGolfDrone',
+    'Sân golf 18 hố Vinpearl Golf Mỹ Lâm',
+    'Thực tế 12/2026',
+    'Địa hình đồi thoai thoải xen kẽ hồ nước tự nhiên rộng ~109 ha, đã sẵn sàng đón golfer.',
+  ),
+  curatedGalleryPhoto(
+    'realConstructionProgress',
+    'Tiến độ xây dựng thực tế Vinhomes Mỹ Lâm',
+    'Thực tế 12/2026',
+    'Góc flycam cập nhật tiến độ thi công hạ tầng, cảnh quan và các cụm công trình trọng điểm.',
+  ),
+  curatedGalleryPhoto(
+    'realZoneADrone',
+    'Phân khu A · Tiên Cảnh (Flycam)',
+    'Thực tế 12/2026',
+    'Hạ tầng phân khu ven hồ phía Tây Bắc (>140 ha) với các bán đảo nhìn ra mặt nước lớn.',
+  ),
+  curatedGalleryPhoto(
+    'realZoneBDrone',
+    'Phân khu B · Rừng Ngọc (Flycam)',
+    'Thực tế 12/2026',
+    'Trục đường nội khu len lỏi giữa sườn đồi và rừng nguyên sinh phía Nam dự án (>140 ha).',
+  ),
+  curatedGalleryPhoto(
+    'realZoneCDrone',
+    'Phân khu C · Đồi Quý Tộc (Flycam)',
+    'Thực tế 12/2026',
+    'Khu biệt thự sườn đồi và clubhouse trung tâm (>200 ha) ôm trọn sân golf 18 hố.',
+  ),
+  curatedGalleryPhoto(
+    'realZoneDDrone',
+    'Phân khu D · Hồ Suối Mơ & QL37',
+    'Thực tế 12/2026',
+    'Cửa ngõ phía Bắc (~52 ha) bám mặt tiền Quốc lộ 37 và hồ Suối Mơ.',
+  ),
+  curatedGalleryPhoto(
+    'realGolfZoneCPlan',
+    'Quy hoạch sân golf & Phân khu C Đồi Quý Tộc',
+    'Quy hoạch',
+    'Phối cảnh phân vùng sân golf 18 hố (~109 ha) và cụm biệt thự sườn đồi Phân khu C.',
+  ),
+  curatedGalleryPhoto(
+    'realMasterplanQl37',
+    'Quy hoạch tổng thể kết nối Quốc lộ 37',
+    'Quy hoạch',
+    'Định hướng tổ chức không gian các phân khu đô thị dọc trục Quốc lộ 37 vào vùng suối khoáng.',
+  ),
+  curatedGalleryPhoto(
+    'realQl37Drone',
+    'Trục kết nối Quốc lộ 37 vào Mỹ Lâm',
+    'Quy hoạch',
+    'Tuyến Quốc lộ 37 dẫn thẳng vào cổng quần thể nghỉ dưỡng suối khoáng nóng.',
+  ),
+  curatedGalleryPhoto(
+    'overviewInfographic',
+    'Infographic tổng quan dự án 540 ha',
+    'Quy hoạch',
+    '218 ha rừng tự nhiên, 55% mật độ rừng & mặt nước, 70+ công viên, 13 trường học và 18 hố golf.',
+  ),
+  galleryPhoto('wavePool', 'Hồ nước có mái gỗ hình sóng', 'Khoáng nóng', 'Hồ ngoài trời trong khu tắm khoáng Seiko Onsen.'),
+  galleryPhoto('stonePool', 'Bể đá ngoài trời', 'Khoáng nóng', 'Bể ngâm khoáng viền đá tự nhiên giữa vườn cây.'),
+  galleryPhoto('bambooPool', 'Bể xối ống tre', 'Khoáng nóng', 'Nước khoáng nóng chảy qua các ống tre xuống bể đá.'),
+  galleryPhoto('sauna', 'Phòng xông hơi gỗ tự nhiên', 'Khoáng nóng', 'Phòng xông ốp gỗ lượn sóng chuẩn Onsen Nhật Bản.'),
+  galleryPhoto('tatami', 'Phòng trải chiếu Tatami', 'Khoáng nóng', 'Không gian nghỉ chân kiểu Nhật sau khi tắm khoáng.'),
+  galleryPhoto('vinwonders', 'VinWonders Tuyên Quang', 'Vui chơi', 'Công viên giải trí 23 trò chơi nhìn từ trên cao.'),
+  galleryPhoto('redBridge', 'Cầu đỏ ở VinWonders', 'Vui chơi', 'Cầu cong sơn đỏ dẫn vào phân khu trò chơi.'),
+  galleryPhoto('carousel', 'Vòng quay ngựa gỗ', 'Vui chơi', 'Khu trò chơi gia đình tại VinWonders Mỹ Lâm.'),
+  galleryPhoto('kingRoom', 'Phòng giường lớn Vinpearl Resort', 'Khách sạn', 'Phòng nghỉ có cửa kính rộng hướng núi rừng Mỹ Lâm.'),
+  galleryPhoto('livingRoom', 'Phòng khách trong khách sạn', 'Khách sạn', 'Không gian tiếp khách với thiết kế ấm cúng.'),
+  galleryPhoto('twinRoom', 'Phòng hai giường hướng đồi', 'Khách sạn', 'Phòng nghỉ có ban công nhìn ra sườn đồi xanh.'),
+  galleryPhoto('vinmec', 'Phối cảnh bệnh viện Vinmec', 'Quy hoạch', 'Tiện ích y tế chuyên sâu dự kiến trong quần thể đô thị.'),
 ];
 
 export const SECTION_LABELS: Record<SiteSectionKey, string> = {
@@ -169,7 +355,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   // Để trống tới khi có tên miền thật (Quản trị → Web → Tên miền).
   domain: '',
   seoTitle: MY_LAM_HOME_TITLE,
-  hotline: '0355 279 669',
+  hotline: '0393 375 000',
   defaultAssignee: 'Nhân viên 1',
   accentTheme: 'forest',
   sectionOrder: [
@@ -527,7 +713,7 @@ export const SEED_ACCOUNTS: UserAccountProfile[] = [
     uid: 'admin-demo',
     email: 'quanly@example.com',
     displayName: 'Quản lý dự án',
-    phone: '0355 279 669',
+    phone: '0393 375 000',
     role: 'admin',
     requestedRole: 'none',
     agencyName: 'Vinhomes Mỹ Lâm · Phòng kinh doanh',

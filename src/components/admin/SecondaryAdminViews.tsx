@@ -11,6 +11,7 @@ import type {
 } from '../../types/realEstate';
 import { useSpringTown } from '../../services/store';
 import { VideoManager } from './VideoManager';
+import { PARTNER_REFERRAL_STATUS_OPTIONS } from '../../services/firestoreQueryLogic';
 import { getRoleLabel } from '../../utils/realEstateLogic';
 
 interface SecondaryAdminViewsProps {
@@ -38,6 +39,8 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
     user,
     seedDemoToCloud,
     signInWithGoogle,
+    pagination,
+    loadMoreCollection,
   } = useSpringTown();
 
   // Appointment form state
@@ -186,6 +189,18 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
             </div>
           ))}
         </div>
+        {pagination.appointments.hasMore && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              disabled={pagination.appointments.loading}
+              onClick={() => void loadMoreCollection('appointments')}
+              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer"
+            >
+              {pagination.appointments.loading ? 'Đang tải...' : 'Tải thêm lịch hẹn'}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -312,6 +327,18 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
             );
           })}
         </div>
+        {pagination.deals.hasMore && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              disabled={pagination.deals.loading}
+              onClick={() => void loadMoreCollection('deals')}
+              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer"
+            >
+              {pagination.deals.loading ? 'Đang tải...' : 'Tải thêm giao dịch'}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -455,7 +482,7 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
       <div className="space-y-6">
         <VideoManager />
         <h2 className="font-display text-xl font-semibold text-[#12201C]">
-          Thư viện ảnh dự án ({GALLERY_PHOTOS.length})
+          Thư viện hình ảnh dự án ({GALLERY_PHOTOS.length})
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {GALLERY_PHOTOS.map((photo) => (
@@ -639,6 +666,18 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
               </tbody>
             </table>
           </div>
+          {pagination.accounts.hasMore && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={pagination.accounts.loading}
+                onClick={() => void loadMoreCollection('accounts')}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer"
+              >
+                {pagination.accounts.loading ? 'Đang tải...' : 'Tải thêm tài khoản'}
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Partner Referrals Review */}
@@ -696,11 +735,11 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
                         }
                         className="h-8 px-2.5 text-xs font-medium bg-[#FAFBF9] border border-[#D8DFDB] rounded-lg"
                       >
-                        <option value="Mới giới thiệu">Mới giới thiệu</option>
-                        <option value="Đã xác nhận">Đã xác nhận</option>
-                        <option value="Đang chăm sóc">Đang chăm sóc</option>
-                        <option value="Đã đặt cọc">Đã đặt cọc</option>
-                        <option value="Hoàn tất">Hoàn tất</option>
+                        {PARTNER_REFERRAL_STATUS_OPTIONS.map((statusOption) => (
+                          <option key={statusOption} value={statusOption}>
+                            {statusOption}
+                          </option>
+                        ))}
                       </select>
                     </td>
                   </tr>
@@ -708,6 +747,18 @@ export function SecondaryAdminViews({ tab }: SecondaryAdminViewsProps) {
               </tbody>
             </table>
           </div>
+          {pagination.partnerReferrals.hasMore && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={pagination.partnerReferrals.loading}
+                onClick={() => void loadMoreCollection('partnerReferrals')}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-[#C4DAD3] bg-white text-[#0F5143] hover:bg-[#EBF3F0] disabled:opacity-60 cursor-pointer"
+              >
+                {pagination.partnerReferrals.loading ? 'Đang tải...' : 'Tải thêm hồ sơ giới thiệu'}
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Internal Sales Team */}

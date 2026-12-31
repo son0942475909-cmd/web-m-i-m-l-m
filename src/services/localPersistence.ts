@@ -85,16 +85,22 @@ export function mergeSectionOrder(existing?: SiteSectionKey[]): SiteSectionKey[]
   return result;
 }
 
+export function normalizeSiteHotline(rawHotline?: string): string {
+  const trimmed = rawHotline?.trim() ?? '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (!trimmed || trimmed === 'Đang cập nhật' || digits === '0355279669') {
+    return DEFAULT_SITE_CONFIG.hotline;
+  }
+  return trimmed;
+}
+
 export function sanitizeLoadedSiteConfig(rawConfig?: Partial<SiteConfig>): SiteConfig {
   if (!rawConfig) return DEFAULT_SITE_CONFIG;
   return {
     ...DEFAULT_SITE_CONFIG,
     ...rawConfig,
     sectionOrder: mergeSectionOrder(rawConfig.sectionOrder),
-    hotline:
-      !rawConfig.hotline || rawConfig.hotline === 'Đang cập nhật'
-        ? DEFAULT_SITE_CONFIG.hotline
-        : rawConfig.hotline,
+    hotline: normalizeSiteHotline(rawConfig.hotline),
     seoTitle:
       !rawConfig.seoTitle || rawConfig.seoTitle.includes('Spring Town')
         ? DEFAULT_SITE_CONFIG.seoTitle

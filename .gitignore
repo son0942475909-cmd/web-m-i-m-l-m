@@ -8,6 +8,10 @@ coverage/
 .env*
 !.env.example
 public/assets/aistudio/
+.aistudio/
+.playwright-cli/
 security-logs/
 server/data/
+bun.lock
+
 

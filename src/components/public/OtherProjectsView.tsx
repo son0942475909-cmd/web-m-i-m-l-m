@@ -6,14 +6,12 @@ import {
   MapPin,
   Menu,
   MessageCircle,
-  Moon,
   Phone,
   PhoneCall,
   RotateCcw,
   Search,
   SlidersHorizontal,
   ChevronDown,
-  Sun,
   UserRound,
   X,
 } from 'lucide-react';
@@ -30,7 +28,6 @@ import {
   type ProjectType,
 } from '../../data/partnerProjects';
 import { usePublicSite } from '../../services/store';
-import { usePublicTheme } from '../../hooks/usePublicTheme';
 import { getRoleLabel, resolvePortalViewForRole } from '../../utils/realEstateLogic';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
 import { ProjectDialog } from './ProjectDialog';
@@ -64,8 +61,8 @@ const DEVELOPER_GROUPS: (DeveloperGroup | 'Tất cả')[] = [
 ];
 
 function getCleanHotline(raw: string): { display: string; digits: string } {
-  const display = raw && /\d/.test(raw) ? raw.trim() : '0355 279 669';
-  const digits = display.replace(/\D/g, '') || '0355279669';
+  const display = raw && /\d/.test(raw) ? raw.trim() : '0393 375 000';
+  const digits = display.replace(/\D/g, '') || '0393375000';
   return { display, digits };
 }
 
@@ -147,14 +144,10 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
   };
 
   const { display: hotlineDisplay, digits: hotlineDigits } = getCleanHotline(siteConfig.hotline);
-  const { mode: themeMode, isNight, toggleDayNight } = usePublicTheme();
   const portalLinkLabel = activeRole ? getRoleLabel(activeRole) : 'Đăng nhập';
 
   return (
-    <div
-      className="ml-project min-h-screen flex flex-col text-[#17221E] overflow-x-clip"
-      data-public-theme={isNight ? 'dark' : 'light'}
-    >
+    <div className="ml-project min-h-screen flex flex-col text-[#17221E] overflow-x-clip">
       {/* Unified Deep-Emerald Editorial Header */}
       <header className="ml-header">
         <div className="ml-header-inner">
@@ -171,17 +164,6 @@ export const OtherProjectsView = memo(function OtherProjectsView() {
           </nav>
 
           <div className="ml-shortcuts">
-            <button
-              type="button"
-              data-night={isNight}
-              onClick={toggleDayNight}
-              aria-label={isNight ? 'Chuyển sang Ban ngày' : 'Chuyển sang Ban đêm'}
-              className="ml-theme-toggle"
-            >
-              {isNight ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-              <span className="ml-theme-label">{isNight ? 'Đêm' : 'Ngày'}</span>
-              {themeMode === 'auto' && <span className="ml-theme-auto-dot hidden sm:inline">Auto</span>}
-            </button>
             <a href={`tel:${hotlineDigits}`} className="ml-hotline">
               <Phone size={16} aria-hidden="true" />
               {hotlineDisplay}

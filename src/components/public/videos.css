@@ -1,12 +1,11 @@
 #video-du-an {
-  scroll-margin-top: calc(var(--header-h) + 1rem);
-  margin-block-end: clamp(3rem, 6vw, 5rem);
+  scroll-margin-top: var(--header-h);
 }
 .ml-film-grid {
   display: grid;
   grid-template-columns: 5fr 7fr;
   gap: 1.25rem;
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
 }
 .ml-film {
   position: relative;
@@ -15,9 +14,15 @@
   display: flex;
   text-align: left;
   color: #fffcf4;
-  height: clamp(15rem, 26vw, 21rem);
+  height: clamp(14.5rem, 23vw, 19.5rem);
   border-radius: 1rem;
   background: #0c3029;
+  cursor: pointer;
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease;
+}
+.ml-film:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 36px -18px rgb(8 34 29 / 45%);
 }
 .ml-film:only-child { grid-column: 1 / -1; }
 .ml-film img {
@@ -26,11 +31,13 @@
   height: 100%;
   width: 100%;
   z-index: -1;
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1);
 }
+.ml-film:hover img { transform: scale(1.035); }
 .ml-film[data-portrait="true"] img { width: auto; aspect-ratio: 9 / 16; max-width: 44%; }
 .ml-film[data-portrait="false"] img { position: absolute; inset: 0; }
 .ml-film-body {
-  padding: clamp(1.2rem, 2.6vw, 2.15rem);
+  padding: clamp(1.2rem, 2.5vw, 2rem);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -39,7 +46,7 @@
   min-width: 0;
 }
 .ml-film[data-portrait="false"] .ml-film-body {
-  background: linear-gradient(180deg, #05191538 0%, #05191512 25%, #041e19eb 82%);
+  background: linear-gradient(180deg, #05191542 0%, #05191518 28%, #041e19ef 84%);
 }
 .ml-film-play {
   width: 3rem;
@@ -50,8 +57,9 @@
   padding-left: 2px;
   color: #12372d;
   background: var(--gold);
+  transition: background-color .2s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
 }
-.ml-film:hover .ml-film-play { background: white; }
+.ml-film:hover .ml-film-play { background: white; transform: scale(1.06); }
 .ml-film-meta {
   display: block;
   color: #f7d9a1;
@@ -61,7 +69,7 @@
   letter-spacing: .1em;
   margin-bottom: .5rem;
 }
-.ml-film-title { font: 600 clamp(1.8rem, 3vw, 2.65rem)/1.06 var(--serif); text-wrap: balance; }
+.ml-film-title { font: 600 clamp(1.7rem, 2.8vw, 2.5rem)/1.08 var(--serif); text-wrap: balance; }
 .ml-dialog.ml-screening[open] {
   background: #061a16f5;
   color: #fffdf4;

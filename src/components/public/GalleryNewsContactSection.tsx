@@ -11,9 +11,8 @@ import {
   recordLeadSubmissionTimestamp,
 } from '../../utils/clientSecurity';
 import { usePublicSite } from '../../services/store';
-import { ProjectVideos } from './ProjectVideos';
 import { ProjectDialog } from './ProjectDialog';
-import { FinancialEstimatorCard, type AdvisorConsultPayload } from './FinancialEstimatorCard';
+import { FinancialEstimatorCard } from './FinancialEstimatorCard';
 import { SmoothImage } from '../shared/SmoothImage';
 
 const GALLERY_FIRST_COUNT = 8;
@@ -24,7 +23,6 @@ interface GalleryNewsContactSectionProps {
   canInquire?: boolean;
   showNews: boolean;
   showContact: boolean;
-  onOpenQuickConsult?: (payload: AdvisorConsultPayload) => void;
 }
 
 const INTEREST_OPTIONS = [
@@ -49,7 +47,6 @@ export function GalleryNewsContactSection({
   canInquire,
   showNews,
   showContact,
-  onOpenQuickConsult,
 }: GalleryNewsContactSectionProps) {
   const {
     news,
@@ -235,7 +232,6 @@ export function GalleryNewsContactSection({
     <>
       {showGallery && (
         <section id="hinh-anh" className="max-w-7xl mx-auto px-6 lg:px-10 py-16 lg:py-24">
-          <ProjectVideos />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div className="space-y-2.5">
               <p className="ml-eyebrow !mb-0">
@@ -306,7 +302,12 @@ export function GalleryNewsContactSection({
                     height={photo.height}
                     referrerPolicy="no-referrer"
                     wrapperClassName="absolute inset-0 w-full h-full"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                    className={`w-full h-full transition-transform duration-500 ${
+                      photo.fit === 'contain'
+                        ? 'object-contain bg-[#0E2823] group-hover:scale-[1.02]'
+                        : 'object-cover group-hover:scale-[1.04]'
+                    }`}
+                    style={photo.objectPosition ? { objectPosition: photo.objectPosition } : undefined}
                   />
                 </div>
                 <div className="ml-gallery-caption w-full p-4 flex items-center justify-between gap-3">
@@ -620,14 +621,14 @@ export function GalleryNewsContactSection({
                   <p>Hỗ trợ tham quan thực tế khu du lịch suối khoáng Mỹ Lâm.</p>
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     <a
-                      href={`tel:${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
+                      href={`tel:${(siteConfig.hotline || '0393375000').replace(/\D/g, '') || '0393375000'}`}
                       className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold font-mono-tabular transition-colors"
                     >
                       <PhoneCall className="w-3.5 h-3.5 text-[#D4A373]" aria-hidden="true" />
-                      Gọi ngay {siteConfig.hotline && /\d/.test(siteConfig.hotline) ? siteConfig.hotline : '0355 279 669'}
+                      Gọi ngay {siteConfig.hotline && /\d/.test(siteConfig.hotline) ? siteConfig.hotline : '0393 375 000'}
                     </a>
                     <a
-                      href={`https://zalo.me/${(siteConfig.hotline || '0355279669').replace(/\D/g, '') || '0355279669'}`}
+                      href={`https://zalo.me/${(siteConfig.hotline || '0393375000').replace(/\D/g, '') || '0393375000'}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-white/20 hover:bg-white/10 text-white font-semibold transition-colors"
@@ -639,13 +640,11 @@ export function GalleryNewsContactSection({
                 </div>
 
                 <FinancialEstimatorCard
-                  defaultOpen
                   onApplyToForm={(summary) => {
                     setInterest(summary);
                     setSubmittedLeadName(null);
                     window.setTimeout(() => nameInputRef.current?.focus(), 40);
                   }}
-                  onOpenQuickConsult={onOpenQuickConsult}
                 />
               </div>
             </div>
@@ -738,7 +737,7 @@ export function GalleryNewsContactSection({
               )}
               <img
                 src={lightboxPhoto.src}
-                srcSet={lightboxPhoto.srcSet}
+                srcSet={lightboxPhoto.srcSet || undefined}
                 sizes="(max-width: 1024px) 100vw, 1024px"
                 alt={lightboxPhoto.title}
                 referrerPolicy="no-referrer"

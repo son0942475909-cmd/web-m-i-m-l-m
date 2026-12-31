@@ -1,0 +1,20 @@
+# Exclude heavy non-runtime workspace caches and build artifacts from Cloud Run / App Engine deploys
+.aistudio/
+node_modules/
+dist/
+dist-server/
+build/
+coverage/
+public/assets/aistudio/
+.playwright-cli/
+security-logs/
+server/data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.git/
+.gitignore
+bun.lock
+

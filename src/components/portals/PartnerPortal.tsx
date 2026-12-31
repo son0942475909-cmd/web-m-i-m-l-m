@@ -89,6 +89,8 @@ export function PartnerPortal() {
     deleteListing,
     navigate,
     logout,
+    pagination,
+    loadMoreCollection,
   } = useSpringTown();
 
   // Layer 13: Fetch internal-only projects (15 member projects + featured units + news) from server
@@ -1298,6 +1300,18 @@ export function PartnerPortal() {
                   </div>
                 ))}
               </div>
+              {pagination.partnerReferrals.hasMore && (
+                <div className="pt-2 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={pagination.partnerReferrals.loading}
+                    onClick={() => void loadMoreCollection('partnerReferrals')}
+                    className="px-4 py-2 text-xs font-semibold rounded-lg border border-[#D8CFC3] bg-white text-[#1B4332] hover:bg-[#EDF4F0] disabled:opacity-60 cursor-pointer"
+                  >
+                    {pagination.partnerReferrals.loading ? 'Đang tải...' : 'Tải thêm hồ sơ'}
+                  </button>
+                </div>
+              )}
             </section>
           </div>
         )}
@@ -1509,6 +1523,19 @@ export function PartnerPortal() {
                     </div>
                   </article>
                 ))}
+              </div>
+            )}
+
+            {pagination.listings.hasMore && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  disabled={pagination.listings.loading}
+                  onClick={() => void loadMoreCollection('listings')}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl border border-[#D8CFC3] bg-white text-[#1B4332] hover:bg-[#EDF4F0] disabled:opacity-60 cursor-pointer"
+                >
+                  {pagination.listings.loading ? 'Đang tải...' : 'Tải thêm bài đăng'}
+                </button>
               </div>
             )}
           </div>

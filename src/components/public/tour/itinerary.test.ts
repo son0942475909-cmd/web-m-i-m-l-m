@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { MY_LAM_AMENITIES } from '../../../data/myLamFacts';
-import { MY_LAM_PHOTOS } from '../../../data/myLamPhotos';
-import { GALLERY_CATEGORIES, GALLERY_PHOTOS } from '../../../data/projectData';
+import {
+  CURATED_PROJECT_MEDIA,
+  MY_LAM_PHOTOS,
+  VIN_NEW_HORIZON_LANDSCAPE_GALLERY,
+} from '../../../data/myLamPhotos';
+import { projectVideos } from '../../../services/videoLibrary';
+import { GALLERY_CATEGORIES, GALLERY_PHOTOS, SUBDIVISIONS } from '../../../data/projectData';
 import { resolveRouteFromLocation } from '../../../services/routing';
 import {
   breadcrumbs,
@@ -94,10 +99,40 @@ test('Every size of every project photo exists and gallery filters are never emp
       assert.ok(existsSync('.' + file), `Missing size for ${key}: ${file}`);
     }
   }
+  for (const [key, item] of Object.entries(CURATED_PROJECT_MEDIA)) {
+    const diskPath = item.src.startsWith('/assets/') ? './public' + item.src : '.' + item.src;
+    assert.ok(existsSync(diskPath), `Missing curated media ${key}: ${item.src}`);
+  }
+  assert.equal(VIN_NEW_HORIZON_LANDSCAPE_GALLERY.length, 6);
+  assert.equal(
+    new Set(VIN_NEW_HORIZON_LANDSCAPE_GALLERY.map((item) => item.id)).size,
+    VIN_NEW_HORIZON_LANDSCAPE_GALLERY.length,
+  );
+  for (const item of VIN_NEW_HORIZON_LANDSCAPE_GALLERY) {
+    const diskPath = item.src.startsWith('/assets/') ? './public' + item.src : '.' + item.src;
+    assert.ok(existsSync(diskPath), `Missing Vin New Horizon landscape photo ${item.id}: ${item.src}`);
+  }
+  for (const photo of GALLERY_PHOTOS) {
+    const diskPath = photo.src.startsWith('/assets/') ? './public' + photo.src : '.' + photo.src;
+    assert.ok(existsSync(diskPath), `Missing gallery photo ${photo.id}: ${photo.src}`);
+  }
+  for (const zone of SUBDIVISIONS) {
+    const diskPath = zone.image.startsWith('/assets/') ? './public' + zone.image : '.' + zone.image;
+    assert.ok(existsSync(diskPath), `Missing subdivision photo ${zone.id}: ${zone.image}`);
+  }
   for (const category of GALLERY_CATEGORIES) {
     assert.ok(GALLERY_PHOTOS.some((item) => item.category === category), 'Empty filter: ' + category);
   }
   assert.equal(new Set(GALLERY_PHOTOS.map((item) => item.id)).size, GALLERY_PHOTOS.length);
+  assert.equal(projectVideos.length, 2);
+  for (const film of projectVideos) {
+    if (film.source.host === 'MP4') {
+      assert.ok(existsSync('./public' + film.source.open), `Missing bundled video ${film.title}: ${film.source.open}`);
+    }
+    if (film.poster) {
+      assert.ok(existsSync('./public' + film.poster), `Missing video poster ${film.title}: ${film.poster}`);
+    }
+  }
 });
 
 test('Playback covers all project photos once and preserves a shareable route per angle', () => {

@@ -23,8 +23,6 @@ export const HeroSection = React.memo(function HeroSection({
   showUnitSearch,
   showVideos,
   onSelectUnitForInquiry,
-  isNight = false,
-  onSelectThemeMode,
 }: HeroSectionProps) {
   const { units } = usePublicSite();
   const [subdivision, setSubdivision] = useState<SubdivisionId | 'ALL'>('ALL');
@@ -50,8 +48,6 @@ export const HeroSection = React.memo(function HeroSection({
         showVideos={showVideos}
         showUnitSearch={showUnitSearch}
         onInquiry={onSelectUnitForInquiry}
-        isNight={isNight}
-        onSelectThemeMode={onSelectThemeMode}
       />
       {showUnitSearch && (
       <section id="tim-can" tabIndex={-1} className="ml-search">

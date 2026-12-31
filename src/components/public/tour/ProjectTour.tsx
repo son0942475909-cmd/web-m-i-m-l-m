@@ -5,8 +5,6 @@ import {
   Video, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { HEADLINE_METRICS, SUBDIVISIONS } from '../../../data/projectData';
-import { resolveThemedPhoto } from '../../../data/myLamNightPhotos';
-import { HeroSplitReveal } from '../HeroSplitReveal';
 import { thumbnail } from '../photoDelivery';
 import { KuulaButton, KuulaViewer } from './KuulaViewer';
 import { SceneCamera } from './SceneCamera';
@@ -21,21 +19,11 @@ interface ProjectTourProps {
   showUnitSearch: boolean;
   showVideos: boolean;
   onInquiry?: (interest: string) => void;
-  isNight?: boolean;
-  onSelectThemeMode?: (mode: 'light' | 'dark') => void;
 }
 
 const number = (n: number) => String(n).padStart(2, '0');
 
-export function ProjectTour({
-  showAmenities,
-  showZones,
-  showUnitSearch,
-  showVideos,
-  onInquiry,
-  isNight = false,
-  onSelectThemeMode,
-}: ProjectTourProps) {
+export function ProjectTour({ showAmenities, showZones, showUnitSearch, showVideos, onInquiry }: ProjectTourProps) {
   const {
     stage, image, scene, target, finishTransition, viewing, openViewer, closeViewer,
     zoom, setZoom, loading, failure, fullscreen, visit, toggleFullscreen,
@@ -44,9 +32,6 @@ export function ProjectTour({
   } = useTour(showAmenities);
   const { view, previous, reverse, origin } = scene;
   const { stop, walking } = view;
-  const isSplitHero = stop === overview && !walking && zoom <= 1;
-  const themedStop = !walking && isNight ? resolveThemedPhoto(view.image, true) : null;
-  const activeView = themedStop?.isDedicatedNight ? { ...view, image: themedStop.src } : view;
   const links = mediaLinks(stop, {
     videoId: import.meta.env.VITE_MY_LAM_VIDEO_ID,
     gatePanoId: import.meta.env.VITE_MY_LAM_GATE_PANO_ID,
@@ -98,34 +83,27 @@ export function ProjectTour({
     >
       <div
         className="tour-frame"
-        key={isSplitHero ? 'hero-split' : activeView.image}
+        key={view.image}
         data-reverse={reverse}
-        data-moving={Boolean(previous) && !isSplitHero}
+        data-moving={Boolean(previous)}
         onAnimationEnd={finishTransition}
-        style={isSplitHero ? { zIndex: 0 } : undefined}
       >
-        {isSplitHero ? (
-          <HeroSplitReveal isNight={isNight} onQuickThemeSelect={onSelectThemeMode} />
-        ) : (
-          <>
-            <SceneCamera
-              image={image}
-              view={activeView}
-              zoom={zoom}
-              saveData={settings.saveData}
-              avifSrcSet={themedStop?.isDedicatedNight ? undefined : avifSrcSet}
-              onZoom={setZoom}
-              onFailure={onImageFailure}
-              onReady={onImageReady}
-            />
-            {previous && (
-              <div className="tour-fade" style={{ transformOrigin: origin }}>
-                <img src={previous.image} alt="" style={{
-                  objectPosition: previous.position, transformOrigin: previous.position, transform: previous.transform,
-                }} />
-              </div>
-            )}
-          </>
+        <SceneCamera
+          image={image}
+          view={view}
+          zoom={zoom}
+          saveData={settings.saveData}
+          onZoom={setZoom}
+          avifSrcSet={avifSrcSet}
+          onFailure={onImageFailure}
+          onReady={onImageReady}
+        />
+        {previous && (
+          <div className="tour-fade" style={{ transformOrigin: origin }}>
+            <img src={previous.image} alt="" style={{
+              objectPosition: previous.position, transformOrigin: previous.position, transform: previous.transform,
+            }} />
+          </div>
         )}
       </div>
       <div className="tour-shade" />
@@ -184,27 +162,23 @@ export function ProjectTour({
       )}
 
       {!zoomed && (
-        <div className="tour-content" style={isSplitHero ? { position: 'relative', zIndex: 2 } : undefined}>
+        <div className="tour-content">
           {stop === overview ? (
-            <div className="ml-hero-glass" data-testid="hero-glass-metrics">
-              <div className="ml-hero-glass-title">
-                <p className="tour-kicker"><MapPin size={13} aria-hidden="true" /> Tuyên Quang · Đô thị nghỉ dưỡng khoáng nóng</p>
-                <h1><span>Vinhomes</span>Mỹ Lâm</h1>
-              </div>
-
-              <dl className="ml-hero-glass-metrics">
-                <div><dt>Quy mô tổng thể</dt><dd>{HEADLINE_METRICS[0].value}</dd></div>
-                <div><dt>Khoáng nóng tự nhiên</dt><dd>63–65°C</dd></div>
+            <div className="tour-pane tour-intro">
+              <p className="tour-kicker"><MapPin size={15} aria-hidden="true" /> Tuyên Quang, Việt Nam</p>
+              <h1><span>Vinhomes</span> Mỹ Lâm</h1>
+              <p className="tour-subtitle">Đô thị nghỉ dưỡng khoáng nóng</p>
+              <dl>
+                <div><dt>Quy mô</dt><dd>{HEADLINE_METRICS[0].value}</dd></div>
                 {showZones && <div><dt>Phân khu</dt><dd>{number(SUBDIVISIONS.length)}</dd></div>}
                 {showAmenities && <div><dt>Tiện ích</dt><dd>{number(stops.filter((item) => item.amenity).length)}</dd></div>}
               </dl>
-
               <div className="tour-actions">
                 {showAmenities ? (
                   <button type="button" className="tour-walk"
                     onPointerEnter={anticipateStart} onFocus={anticipateStart}
                     onClick={() => visit(gate, stage.current?.querySelector('.tour-beacon') ?? undefined)}>
-                    Bắt đầu hành trình <ArrowRight size={17} aria-hidden="true" />
+                    Bắt đầu hành trình <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 ) : !fullscreen && (showZones || showUnitSearch) && (
                   <a className="tour-walk" href={showZones ? '#phan-khu' : '#tim-can'}>
@@ -289,7 +263,7 @@ export function ProjectTour({
         <div className="tour-controls">
           {!zoomed && (
             <>
-              {showVideos && isSplitHero && !fullscreen && !links.video ? (
+              {showVideos && stop === overview && !fullscreen && !links.video ? (
                 <a href="#video-du-an" aria-label="Xem video dự án" title="Xem video dự án">
                   <Video size={18} /><span>Video <ArrowDown size={13} /></span>
                 </a>

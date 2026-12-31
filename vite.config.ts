@@ -5,7 +5,6 @@ import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {pageDocument, siteOrigin} from './server/pageMetadata.ts';
 import {getRouteMetadata} from './src/services/routing.ts';
-import {imagetools} from 'vite-imagetools';
 import {cameraAvifSource, cameraSource, views} from './src/components/public/tour/itinerary.ts';
 
 const rootDir = import.meta.dirname;
@@ -16,7 +15,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      imagetools(),
       {
         name: 'public-page-metadata',
         transformIndexHtml: (html) => pageDocument(html, getRouteMetadata('public'), origin),
@@ -51,6 +49,10 @@ export default defineConfig(({ mode }) => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const rawAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(rawAiStudioAssets)) {
+            fs.rmSync(rawAiStudioAssets, {recursive: true, force: true});
           }
         },
       },

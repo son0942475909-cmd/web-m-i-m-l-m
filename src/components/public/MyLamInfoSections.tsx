@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { cardSources } from './photoDelivery';
 import { stops, stopLink, viewsAt } from './tour/itinerary';
-import { resolveThemedPhoto } from '../../data/myLamNightPhotos';
+import { ProjectDialog } from './ProjectDialog';
 import { SmoothImage } from '../shared/SmoothImage';
 import {
   AlertCircle,
@@ -10,10 +10,12 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Expand,
   FileCheck2,
   HelpCircle,
-  Moon,
   Search,
   ShieldCheck,
   X,
@@ -26,6 +28,10 @@ import {
   MY_LAM_SOURCE_SUMMARY,
   MY_LAM_UNANNOUNCED_ITEMS,
 } from '../../data/myLamFacts';
+import {
+  VIN_NEW_HORIZON_LANDSCAPE_GALLERY,
+  type VinNewHorizonLandscapeItem,
+} from '../../data/myLamPhotos';
 import { FAQ_TOPICS, filterMyLamFaqs, type FaqTopic } from '../../utils/realEstateLogic';
 
 function jumpToTour(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -37,19 +43,43 @@ function jumpToTour(event: React.MouseEvent<HTMLAnchorElement>) {
   stage?.scrollIntoView({ behavior: 'instant' });
 }
 
-function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isNight?: boolean }) {
+function AmenityExplorer({ showTour }: { showTour: boolean }) {
   const [active, setActive] = useState(MY_LAM_AMENITIES[0]);
+  const [activeLandscapeIndex, setActiveLandscapeIndex] = useState<number | null>(null);
   const scene = stops.find((stop) => stop.amenity?.id === active.id);
   const angleCount = scene ? viewsAt(scene).length : 0;
   const visit = showTour && scene ? stopLink(scene) : undefined;
-  const themedPhoto = scene
-    ? resolveThemedPhoto(scene.image, isNight, cardSources(scene.image))
-    : null;
-  const picture = scene && themedPhoto && (
+  const activeLandscape: VinNewHorizonLandscapeItem | null =
+    activeLandscapeIndex !== null ? VIN_NEW_HORIZON_LANDSCAPE_GALLERY[activeLandscapeIndex] ?? null : null;
+
+  const stepLandscape = useCallback((delta: number) => {
+    setActiveLandscapeIndex((prev) => {
+      if (prev === null) return null;
+      const total = VIN_NEW_HORIZON_LANDSCAPE_GALLERY.length;
+      return (prev + delta + total) % total;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (activeLandscapeIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepLandscape(1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepLandscape(-1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeLandscapeIndex, stepLandscape]);
+
+  const picture = scene && (
     <SmoothImage
-      key={themedPhoto.src}
-      src={themedPhoto.src}
-      srcSet={themedPhoto.srcSet}
+      key={scene.image}
+      src={scene.image}
+      srcSet={cardSources(scene.image)}
       sizes="(max-width: 760px) 100vw, (max-width: 1330px) 55vw, 720px"
       alt={scene.alt}
       fallbackLabel={active.name}
@@ -96,12 +126,6 @@ function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isN
           <article id="amenity-details" aria-live="polite" aria-atomic="true">
             {scene && (
               <figure className="ml-photo shadow-[var(--shadow-card)]">
-                {themedPhoto?.isDedicatedNight && (
-                  <span className="ml-night-badge">
-                    <Moon size={11} aria-hidden="true" />
-                    Cảnh đêm
-                  </span>
-                )}
                 {visit ? (
                   <a
                     href={visit}
@@ -112,11 +136,7 @@ function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isN
                   </a>
                 ) : picture}
                 <figcaption>
-                  {themedPhoto?.isDedicatedNight
-                    ? 'Phối cảnh đêm · @nighttime'
-                    : scene.visual === 'anh-chup'
-                      ? 'Ảnh chụp · SSM Group'
-                      : 'Phối cảnh minh họa'}
+                  {scene.visual === 'anh-chup' ? 'Ảnh chụp · SSM Group' : 'Phối cảnh minh họa'}
                 </figcaption>
               </figure>
             )}
@@ -134,6 +154,12 @@ function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isN
                     <ArrowUpRight size={18} aria-hidden="true" />
                   </a>
                 )}
+                {active.id === 'am-8' && (
+                  <a href="#canh-quan-new-horizon" className="ml-bridge-link">
+                    Xem 6 góc cảnh quan bên dưới
+                    <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                )}
                 <a href="#phap-ly" className="ml-bridge-link">
                   Tiếp theo: Pháp lý &amp; tiến độ
                   <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
@@ -143,7 +169,151 @@ function AmenityExplorer({ showTour, isNight = false }: { showTour: boolean; isN
             </div>
           </article>
         </div>
+
+        {/* Dedicated Vin New Horizon Landscape Showcase */}
+        <div
+          id="canh-quan-new-horizon"
+          data-testid="vin-new-horizon-landscape"
+          className="mt-12 pt-10 lg:mt-16 lg:pt-12 border-t border-[#193730]/15 scroll-mt-24"
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 lg:mb-9">
+            <div className="space-y-2 max-w-2xl">
+              <p className="ml-eyebrow !mb-0">Cảnh quan · Vin New Horizon Tuyên Quang</p>
+              <h3 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#12201C] leading-[1.12] text-balance">
+                Không gian vườn thiền &amp; dạo bộ dưỡng sinh
+              </h3>
+              <p className="text-sm text-[#45544E] leading-relaxed">
+                Khu lưu trú chăm sóc sức khỏe và nghỉ dưỡng dưỡng lão (~240 phòng) theo kiến trúc Nhật Bản, ôm trọn hồ cảnh quan xanh ngọc, vườn cẩm tú cầu và dãy núi Mỹ Lâm.
+              </p>
+            </div>
+            <a
+              href="#hinh-anh"
+              className="ml-bridge-link self-start md:self-auto shrink-0 min-h-11"
+            >
+              Xem toàn bộ thư viện ảnh
+              <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 lg:gap-5">
+            {VIN_NEW_HORIZON_LANDSCAPE_GALLERY.map((item, idx) => {
+              const isLead = idx === 0;
+              const isCompanion = idx === 1;
+              const spanClass = isLead
+                ? 'sm:col-span-2 lg:col-span-4'
+                : isCompanion
+                  ? 'sm:col-span-2 lg:col-span-2'
+                  : 'lg:col-span-3';
+              const mediaClass = isLead
+                ? 'aspect-[16/9]'
+                : isCompanion
+                  ? 'aspect-[16/10] lg:aspect-auto lg:flex-1'
+                  : 'aspect-[16/10]';
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveLandscapeIndex(idx)}
+                  aria-label={`Phóng to ảnh cảnh quan: ${item.title}`}
+                  className={`ml-card group flex flex-col text-left rounded-2xl overflow-hidden border border-[#E4DFD6] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5143] cursor-pointer ${spanClass}`}
+                >
+                  <div className={`relative w-full overflow-hidden bg-[#192823] ${mediaClass}`}>
+                    <SmoothImage
+                      src={item.src}
+                      alt={item.title}
+                      fallbackLabel={item.title}
+                      width={item.width}
+                      height={item.height}
+                      wrapperClassName="absolute inset-0 w-full h-full"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      style={item.objectPosition ? { objectPosition: item.objectPosition } : undefined}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0C2925]/70 text-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
+                    >
+                      <Expand className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="p-4 lg:p-5 space-y-1">
+                    <p className="text-[11px] font-medium text-[#805C29] tracking-wide">
+                      {item.meta}
+                    </p>
+                    <p className="text-sm lg:text-[15px] font-semibold text-[#12201C] group-hover:text-[#1B4332] transition-colors">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-[#52605A] leading-relaxed">
+                      {item.caption}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
+
+      {activeLandscape && activeLandscapeIndex !== null && (
+        <ProjectDialog
+          className="bg-[#0A1210]/94 flex items-center justify-center p-3 sm:p-6"
+          aria-label={activeLandscape.title}
+          onDismiss={() => setActiveLandscapeIndex(null)}
+        >
+          <div
+            data-testid="vnh-landscape-lightbox"
+            className="max-w-5xl w-full bg-[#12201C] rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex flex-col max-h-[92vh]"
+          >
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/10 text-white shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[11px] text-[#F4D598] font-medium">
+                  <span className="font-mono-tabular" role="status" data-testid="vnh-lightbox-counter">
+                    {activeLandscapeIndex + 1} / {VIN_NEW_HORIZON_LANDSCAPE_GALLERY.length}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{activeLandscape.meta}</span>
+                </div>
+                <p className="text-sm font-semibold truncate mt-0.5">{activeLandscape.title}</p>
+                <p className="text-xs text-white/70 truncate">{activeLandscape.caption}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng ảnh cảnh quan Vin New Horizon"
+                onClick={() => setActiveLandscapeIndex(null)}
+                className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative flex-1 min-h-0 overflow-hidden bg-black flex items-center justify-center select-none">
+              <button
+                type="button"
+                aria-label="Ảnh cảnh quan trước"
+                onClick={() => stepLandscape(-1)}
+                className="absolute left-3 sm:left-4 z-10 w-10 h-10 rounded-full bg-[#0C2925]/80 hover:bg-[#0C2925] text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <img
+                src={activeLandscape.src}
+                alt={activeLandscape.title}
+                width={activeLandscape.width}
+                height={activeLandscape.height}
+                className="w-full h-auto max-h-[68vh] object-contain"
+              />
+              <button
+                type="button"
+                aria-label="Ảnh cảnh quan tiếp theo"
+                onClick={() => stepLandscape(1)}
+                className="absolute right-3 sm:right-4 z-10 w-10 h-10 rounded-full bg-[#0C2925]/80 hover:bg-[#0C2925] text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </ProjectDialog>
+      )}
     </section>
   );
 }
@@ -154,7 +324,6 @@ interface MyLamInfoSectionsProps {
   showLegal?: boolean;
   showFaq?: boolean;
   showContact?: boolean;
-  isNight?: boolean;
 }
 
 export function MyLamInfoSections({
@@ -163,7 +332,6 @@ export function MyLamInfoSections({
   showLegal = true,
   showFaq = true,
   showContact = false,
-  isNight = false,
 }: MyLamInfoSectionsProps) {
   const [openFaqIds, setOpenFaqIds] = useState<string[]>(
     MY_LAM_FAQS[0] ? [MY_LAM_FAQS[0].id] : [],
@@ -197,7 +365,7 @@ export function MyLamInfoSections({
   return (
     <>
       {/* 1. TIỆN ÍCH (#tien-ich) */}
-      {showAmenities && <AmenityExplorer showTour={showTour} isNight={isNight} />}
+      {showAmenities && <AmenityExplorer showTour={showTour} />}
 
       {/* 2. PHÁP LÝ & TIẾN ĐỘ (#phap-ly) */}
       {showLegal && (

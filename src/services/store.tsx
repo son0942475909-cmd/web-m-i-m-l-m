@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   browserPopupRedirectResolver,
   onAuthStateChanged,
@@ -93,12 +93,53 @@ import {
   type PersistedLocalState,
   type PersistedPublicPrefs,
 } from './localPersistence';
-import { readDemoVideos, type VideoPost } from './videoPosts';
-import { asProjectVideo, projectVideos, type ProjectVideo } from './videoLibrary';
 import { waitForLeadReceipt } from './leadReceipt';
+import {
+  FIRESTORE_PAGE_SIZE,
+  LEAD_NOTES_PAGE_SIZE,
+  PUBLIC_NEWS_PAGE_SIZE,
+  getRequiredCollectionsForAdminTab,
+  hasRecordChanges,
+  isMissingIndexError,
+  isSiteConfigEqual,
+  mergeByKey,
+  shouldFetchPublicNews,
+  shouldFetchPublicUnits,
+  slicePageDocs,
+  type AdminLazyCollection,
+} from './firestoreQueryLogic';
+import { asProjectVideo, projectVideos, type ProjectVideo } from './videoLibrary';
+import { readDemoVideos, type VideoPost } from './videoPosts';
 
 const loadWorkspaceDb = () => import('./workspaceDb');
 type WorkspaceDb = typeof import('./workspaceDb');
+type FirestoreCursor = import('./workspaceDb').QueryDocumentSnapshot<import('./workspaceDb').DocumentData>;
+
+export type PaginationCollectionKey =
+  | 'leads'
+  | 'units'
+  | 'appointments'
+  | 'deals'
+  | 'accounts'
+  | 'partnerReferrals'
+  | 'listings';
+
+export interface CollectionPaginationState {
+  hasMore: boolean;
+  loading: boolean;
+}
+
+type PaginationStateMap = Record<PaginationCollectionKey, CollectionPaginationState>;
+
+const INITIAL_PAGINATION_STATE: PaginationStateMap = {
+  leads: { hasMore: false, loading: false },
+  units: { hasMore: false, loading: false },
+  appointments: { hasMore: false, loading: false },
+  deals: { hasMore: false, loading: false },
+  accounts: { hasMore: false, loading: false },
+  partnerReferrals: { hasMore: false, loading: false },
+  listings: { hasMore: false, loading: false },
+};
 
 export interface ListingMutationPayload {
   category: ListingCategory;
@@ -216,6 +257,10 @@ interface SpringTownContextValue {
   markAllNotificationsRead: () => void;
   workspaceTheme: WorkspaceThemeMode;
   setWorkspaceTheme: (mode: WorkspaceThemeMode) => void;
+  pagination: PaginationStateMap;
+  loadMoreCollection: (collectionKey: PaginationCollectionKey) => Promise<void>;
+  loadLeadNotes: (leadId: string) => Promise<void>;
+  loadingLeadNotesId: string | null;
 }
 
 const SpringTownContext = createContext<SpringTownContextValue | null>(null);
@@ -301,6 +346,16 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     initialLocal.workspaceTheme,
   );
   const [selectedInterestPrefill, setSelectedInterestPrefill] = useState<string>('');
+  const [siteConfigLoaded, setSiteConfigLoaded] = useState(false);
+  const [pagination, setPagination] = useState<PaginationStateMap>(INITIAL_PAGINATION_STATE);
+  const [loadingLeadNotesId, setLoadingLeadNotesId] = useState<string | null>(null);
+
+  const cursorsRef = useRef<Partial<Record<PaginationCollectionKey, FirestoreCursor | null>>>({});
+  const orderedFallbackRef = useRef<Partial<Record<PaginationCollectionKey, boolean>>>({});
+  const loadedLeadNoteIdsRef = useRef<Set<string>>(new Set());
+  const adminLoadedCollectionsRef = useRef<Set<AdminLazyCollection>>(new Set());
+  const publicUnitsLoadedRef = useRef(false);
+  const publicNewsLoadedRef = useRef(false);
 
   const activeRole: UserRole | null = currentProfile?.role ?? (isCloudAdmin ? 'admin' : null);
   const isDemoAdmin = Boolean(currentProfile?.role === 'admin' && currentProfile.isDemo);
@@ -430,6 +485,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
         if (!active || auth.currentUser !== nextUser) return;
         setWorkspace(database);
+        void database.testFirestoreConnection();
         const { db, doc, getDoc } = database;
         let adminVerified = false;
         if (nextUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
@@ -511,30 +567,11 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
-  // Re-read on return from admin, even when the app is still mounted.
-  useEffect(() => {
-    if (view !== 'public') setPublishedClips([]);
-    if (view !== 'public' && view !== 'admin') return;
-    let active = true;
-    async function loadPosts() {
-      const { db, loadPublishedContent } = await import('./publicDb');
-      if (!active) return;
-      const { articles, clips } = await loadPublishedContent(db, view === 'public');
-      if (!active) return;
-      if (articles.length) setNews(articles);
-      if (view === 'public') setPublishedClips(clips);
-    }
-    void loadPosts().catch(() => {
-      // Bundled MP4s remain playable if the public content service is unavailable.
-    });
-    return () => { active = false; };
-  }, [view]);
-
-  // One-time public read of siteConfig and units from Firestore
+  // One-time read of public siteConfig/main (1 doc read) before deciding whether to fetch units/news
   useEffect(() => {
     let active = true;
-    async function loadPublicCloudData() {
-      const { db, collection, doc, getDoc, getDocs, limit, query, where } = await import('./publicDb');
+    async function loadSiteConfig() {
+      const { db, doc, getDoc } = await import('./publicDb');
       if (!active) return;
       try {
         const configSnap = await getDoc(doc(db, 'siteConfig', 'main'));
@@ -548,7 +585,11 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
                 ? data.seoTitle
                 : prev.seoTitle,
             hotline:
-              data.hotline && data.hotline !== 'Đang cập nhật' ? data.hotline : prev.hotline,
+              data.hotline &&
+              data.hotline !== 'Đang cập nhật' &&
+              data.hotline.replace(/\D/g, '') !== '0355279669'
+                ? data.hotline
+                : prev.hotline,
             defaultAssignee: data.defaultAssignee ?? prev.defaultAssignee,
             accentTheme: data.accentTheme ?? prev.accentTheme,
             sectionOrder: Array.isArray(data.sectionOrder)
@@ -561,151 +602,408 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       } catch {
         // Keep local/default config if Firestore not seeded yet
-      }
-
-      try {
-        const unitsSnap = await getDocs(
-          query(collection(db, 'units'), where('subdivision', 'in', ['A', 'B', 'C', 'D']), limit(50)),
-        );
-        if (active && !unitsSnap.empty) {
-          const cloudUnits: Unit[] = unitsSnap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              code: String(data.code ?? d.id),
-              type: (data.type as UnitType) ?? 'Biệt thự song lập',
-              lotSpec: String(data.lotSpec ?? ''),
-              subdivision: (data.subdivision as SubdivisionId) ?? 'A',
-              price: String(data.price ?? '—'),
-              status: (data.status as UnitStatus) ?? 'Còn hàng',
-              viewType: String(data.viewType ?? ''),
-            };
-          });
-          setUnits(cloudUnits);
-        }
-      } catch {
-        // Keep local/seed units
+      } finally {
+        if (active) setSiteConfigLoaded(true);
       }
     }
 
-    void loadPublicCloudData().catch(() => {
-      // The cached public catalogue remains usable when a chunk is unavailable.
+    void loadSiteConfig().catch(() => {
+      if (active) setSiteConfigLoaded(true);
     });
     return () => {
       active = false;
     };
   }, []);
 
-  // Live Customer favorites sync when signed in to Cloud
+  // Demand-gated public reads: skip units/news reads on `/` when those sections are hidden
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) return;
-    if (!workspace) return;
-    const { db, collection, limit, onSnapshot, query, where } = workspace;
-    const unsubFavs = onSnapshot(
-      query(collection(db, 'customerFavorites'), where('userId', '==', user.uid), limit(50)),
-      (snap) => {
-        setCustomerFavorites(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              userId: String(data.userId ?? user.uid),
-              unitCode: String(data.unitCode ?? ''),
-              subdivision: (data.subdivision as SubdivisionId) ?? 'A',
-              unitType: (data.unitType as UnitType) ?? 'Biệt thự song lập',
-              note: String(data.note ?? ''),
-              createdLabel: 'Đã đồng bộ',
-            };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'customerFavorites');
-      },
-    );
-    return () => unsubFavs();
-  }, [workspace, authReady, user]);
+    if (!siteConfigLoaded) return;
+    const needUnits = !publicUnitsLoadedRef.current && shouldFetchPublicUnits(siteConfig.hiddenSections, view);
+    const needNews = !publicNewsLoadedRef.current && shouldFetchPublicNews(siteConfig.hiddenSections, view);
+    if (!needUnits && !needNews) return;
 
-  // Live Partner referrals sync when signed in as verified Partner
+    let active = true;
+    async function loadPublicCatalogs() {
+      const { db, collection, documentId, getDocs, limit, orderBy, query, where } = await import('./publicDb');
+      if (!active) return;
+
+      const tasks: Promise<void>[] = [];
+
+      if (needUnits) {
+        publicUnitsLoadedRef.current = true;
+        tasks.push(
+          (async () => {
+            try {
+              let unitsSnap;
+              try {
+                unitsSnap = await getDocs(
+                  query(
+                    collection(db, 'units'),
+                    where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+                    orderBy('updatedAt', 'desc'),
+                    orderBy(documentId(), 'desc'),
+                    limit(FIRESTORE_PAGE_SIZE + 1),
+                  ),
+                );
+              } catch (err) {
+                if (!isMissingIndexError(err)) throw err;
+                unitsSnap = await getDocs(
+                  query(
+                    collection(db, 'units'),
+                    where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+                    limit(FIRESTORE_PAGE_SIZE + 1),
+                  ),
+                );
+              }
+              if (active && !unitsSnap.empty) {
+                const sliced = slicePageDocs(unitsSnap.docs, FIRESTORE_PAGE_SIZE);
+                const cloudUnits: Unit[] = sliced.items.map((d) => {
+                  const data = d.data();
+                  return {
+                    id: d.id,
+                    code: String(data.code ?? d.id),
+                    type: (data.type as UnitType) ?? 'Biệt thự song lập',
+                    lotSpec: String(data.lotSpec ?? ''),
+                    subdivision: (data.subdivision as SubdivisionId) ?? 'A',
+                    price: String(data.price ?? '—'),
+                    status: (data.status as UnitStatus) ?? 'Còn hàng',
+                    viewType: String(data.viewType ?? ''),
+                  };
+                });
+                setUnits(cloudUnits);
+              }
+            } catch {
+              publicUnitsLoadedRef.current = false;
+            }
+          })(),
+        );
+      }
+
+      if (needNews) {
+        publicNewsLoadedRef.current = true;
+        tasks.push(
+          (async () => {
+            try {
+              const { loadPublishedContent } = await import('./publicDb');
+              const { articles, clips } = await loadPublishedContent(db, view === 'public');
+              if (!active) return;
+              if (articles.length > 0) setNews(articles);
+              if (view === 'public') setPublishedClips(clips);
+            } catch {
+              publicNewsLoadedRef.current = false;
+            }
+          })(),
+        );
+      }
+
+      await Promise.all(tasks);
+    }
+
+    void loadPublicCatalogs().catch(() => {
+      // Cached public catalogue remains usable when a chunk is unavailable.
+    });
+    return () => {
+      active = false;
+    };
+  }, [siteConfigLoaded, siteConfig.hiddenSections, view]);
+
+  // Load published video links on return to public view (even when news section is hidden)
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified || currentProfile?.role !== 'partner' || currentProfile.isDemo) {
+    if (view !== 'public') {
+      setPublishedClips([]);
       return;
     }
-    if (!workspace) return;
-    const { db, collection, limit, onSnapshot, query, where } = workspace;
-    const unsubRefs = onSnapshot(
-      query(collection(db, 'partnerReferrals'), where('partnerUid', '==', user.uid), limit(50)),
-      (snap) => {
-        setPartnerReferrals(
-          snap.docs.map((d) => {
+    if (!siteConfigLoaded) return;
+    if (siteConfig.hiddenSections.includes('gallery')) return;
+    let active = true;
+    async function loadPublicVideos() {
+      const { db, loadPublishedContent } = await import('./publicDb');
+      if (!active) return;
+      const { articles, clips } = await loadPublishedContent(db, true);
+      if (!active) return;
+      if (articles.length > 0 && !siteConfig.hiddenSections.includes('news')) {
+        setNews(articles);
+      }
+      setPublishedClips(clips);
+    }
+    void loadPublicVideos().catch(() => {
+      // Bundled videos remain playable if Firestore is unavailable.
+    });
+    return () => {
+      active = false;
+    };
+  }, [view, siteConfigLoaded, siteConfig.hiddenSections]);
+
+  // Customer portal sync: strictly scoped to active `customer` view and owner UID
+  useEffect(() => {
+    if (
+      view !== 'customer' ||
+      !authReady ||
+      !user ||
+      !user.emailVerified ||
+      currentProfile?.isDemo ||
+      !workspace
+    ) {
+      return;
+    }
+    const { db, collection, documentId, getDocs, limit, onSnapshot, orderBy, query, where } = workspace;
+    let active = true;
+    let unsubFavs: (() => void) | null = null;
+
+    const mapFavoriteDocs = (docs: FirestoreCursor[]) =>
+      docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          userId: String(data.userId ?? user.uid),
+          unitCode: String(data.unitCode ?? ''),
+          subdivision: (data.subdivision as SubdivisionId) ?? 'A',
+          unitType: (data.unitType as UnitType) ?? 'Biệt thự song lập',
+          note: String(data.note ?? ''),
+          createdLabel: 'Đã đồng bộ',
+        };
+      });
+
+    const attachFavsListener = (useOrdered: boolean) => {
+      const q = useOrdered
+        ? query(
+            collection(db, 'customerFavorites'),
+            where('userId', '==', user.uid),
+            orderBy('createdAt', 'desc'),
+            orderBy(documentId(), 'desc'),
+            limit(FIRESTORE_PAGE_SIZE),
+          )
+        : query(
+            collection(db, 'customerFavorites'),
+            where('userId', '==', user.uid),
+            limit(FIRESTORE_PAGE_SIZE),
+          );
+      unsubFavs = onSnapshot(
+        q,
+        (snap) => {
+          setCustomerFavorites(mapFavoriteDocs(snap.docs));
+        },
+        (error) => {
+          if (useOrdered && isMissingIndexError(error) && active) {
+            unsubFavs?.();
+            attachFavsListener(false);
+            return;
+          }
+          logFirestoreError(error, OperationType.LIST, 'customerFavorites');
+        },
+      );
+    };
+
+    attachFavsListener(true);
+
+    // Load only this customer's own appointments (strictly enforced by firestore.rules `customerUid == request.auth.uid`)
+    void (async () => {
+      try {
+        let aptSnap;
+        try {
+          aptSnap = await getDocs(
+            query(
+              collection(db, 'appointments'),
+              where('customerUid', '==', user.uid),
+              orderBy('createdAt', 'desc'),
+              orderBy(documentId(), 'desc'),
+              limit(FIRESTORE_PAGE_SIZE),
+            ),
+          );
+        } catch (err) {
+          if (!isMissingIndexError(err)) throw err;
+          aptSnap = await getDocs(
+            query(
+              collection(db, 'appointments'),
+              where('customerUid', '==', user.uid),
+              limit(FIRESTORE_PAGE_SIZE),
+            ),
+          );
+        }
+        if (!active) return;
+        setAppointments(
+          aptSnap.docs.map((d) => {
             const data = d.data();
             return {
               id: d.id,
-              partnerUid: String(data.partnerUid ?? user.uid),
-              partnerName: String(data.partnerName ?? ''),
-              agencyName: String(data.agencyName ?? ''),
+              time: String(data.time ?? '09:00'),
               customerName: String(data.customerName ?? ''),
-              customerPhone: String(data.customerPhone ?? ''),
-              unitCode: String(data.unitCode ?? ''),
-              interest: String(data.interest ?? ''),
-              status: (data.status as PartnerReferralStatus) ?? 'Mới gửi',
-              commissionRate: String(data.commissionRate ?? '—'),
-              createdLabel: 'Đã đồng bộ',
+              customerUid: typeof data.customerUid === 'string' ? data.customerUid : user.uid,
+              detail: String(data.detail ?? ''),
+              status: (data.status as AppointmentStatus) ?? 'Hẹn xem dự án',
+              subdivision: (data.subdivision as Appointment['subdivision']) ?? 'A',
             };
           }),
         );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'partnerReferrals');
-      },
-    );
-    const unsubMyListings = onSnapshot(
-      query(collection(db, 'listings'), where('authorUid', '==', user.uid), limit(50)),
-      (snap) => {
-        const myCloudListings: PropertyListing[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            category: (data.category as ListingCategory) ?? 'Chuyển nhượng',
-            projectName: String(data.projectName ?? 'Vinhomes Mỹ Lâm'),
-            subdivision: (data.subdivision as SubdivisionId) ?? 'A',
-            unitCode: String(data.unitCode ?? ''),
-            title: String(data.title ?? ''),
-            description: String(data.description ?? ''),
-            priceLabel: String(data.priceLabel ?? 'Liên hệ'),
-            areaLabel: String(data.areaLabel ?? ''),
-            bedrooms: Number(data.bedrooms ?? 4),
-            authorUid: String(data.authorUid ?? user.uid),
-            authorName: String(data.authorName ?? currentProfile.displayName),
-            authorRole: (data.authorRole as UserRole) ?? 'partner',
-            agencyName: String(data.agencyName ?? currentProfile.agencyName),
-            isMine: true,
-            approvalStatus: (data.approvalStatus as ListingApprovalStatus) ?? 'Chờ duyệt',
-            reviewNote: String(data.reviewNote ?? ''),
-            reviewedBy: String(data.reviewedBy ?? ''),
-            createdLabel: 'Đã đồng bộ',
-            imageSrc: String(data.imageSrc ?? ''),
-          };
-        });
-        setListings((prev) => {
-          const others = prev.filter((item) => item.authorUid !== user.uid);
-          return [...myCloudListings, ...others];
-        });
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'listings');
-      },
-    );
-    return () => {
-      unsubRefs();
-      unsubMyListings();
-    };
-  }, [workspace, authReady, user, currentProfile?.role, currentProfile?.isDemo, currentProfile?.displayName, currentProfile?.agencyName]);
+      } catch (error) {
+        logFirestoreError(error, OperationType.LIST, 'appointments');
+      }
+    })();
 
-  // Live Admin Cloud Sync (strictly gated on authReady && user && isCloudAdmin)
+    return () => {
+      active = false;
+      unsubFavs?.();
+    };
+  }, [view, workspace, authReady, user, currentProfile?.isDemo]);
+
+  // Partner portal sync: strictly scoped to active `partner` view and owner UID with pagination cursors
   useEffect(() => {
-    if (!authReady || !user || !isCloudAdmin || !workspace) return;
-    const { db, collection, getDocs, limit, onSnapshot, query, where } = workspace;
+    if (
+      view !== 'partner' ||
+      !authReady ||
+      !user ||
+      !user.emailVerified ||
+      currentProfile?.role !== 'partner' ||
+      currentProfile.isDemo ||
+      !workspace
+    ) {
+      return;
+    }
+    const { db, collection, documentId, getDocs, limit, orderBy, query, where } = workspace;
+    let active = true;
+
+    void Promise.all([
+      (async () => {
+        try {
+          let snap;
+          let usedFallback = false;
+          try {
+            snap = await getDocs(
+              query(
+                collection(db, 'partnerReferrals'),
+                where('partnerUid', '==', user.uid),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+          } catch (err) {
+            if (!isMissingIndexError(err)) throw err;
+            usedFallback = true;
+            snap = await getDocs(
+              query(
+                collection(db, 'partnerReferrals'),
+                where('partnerUid', '==', user.uid),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+          }
+          if (!active) return;
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.partnerReferrals = sliced.lastItem;
+          orderedFallbackRef.current.partnerReferrals = usedFallback;
+          setPagination((prev) => ({
+            ...prev,
+            partnerReferrals: { hasMore: sliced.hasMore, loading: false },
+          }));
+          setPartnerReferrals(
+            sliced.items.map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                partnerUid: String(data.partnerUid ?? user.uid),
+                partnerName: String(data.partnerName ?? ''),
+                agencyName: String(data.agencyName ?? ''),
+                customerName: String(data.customerName ?? ''),
+                customerPhone: String(data.customerPhone ?? ''),
+                unitCode: String(data.unitCode ?? ''),
+                interest: String(data.interest ?? ''),
+                status: (data.status as PartnerReferralStatus) ?? 'Mới gửi',
+                commissionRate: String(data.commissionRate ?? '—'),
+                createdLabel: 'Đã đồng bộ',
+              };
+            }),
+          );
+        } catch (error) {
+          logFirestoreError(error, OperationType.LIST, 'partnerReferrals');
+        }
+      })(),
+      (async () => {
+        try {
+          let snap;
+          let usedFallback = false;
+          try {
+            snap = await getDocs(
+              query(
+                collection(db, 'listings'),
+                where('authorUid', '==', user.uid),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+          } catch (err) {
+            if (!isMissingIndexError(err)) throw err;
+            usedFallback = true;
+            snap = await getDocs(
+              query(
+                collection(db, 'listings'),
+                where('authorUid', '==', user.uid),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+          }
+          if (!active) return;
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.listings = sliced.lastItem;
+          orderedFallbackRef.current.listings = usedFallback;
+          setPagination((prev) => ({
+            ...prev,
+            listings: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const myCloudListings: PropertyListing[] = sliced.items.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              category: (data.category as ListingCategory) ?? 'Chuyển nhượng',
+              projectName: String(data.projectName ?? 'Vinhomes Mỹ Lâm'),
+              subdivision: (data.subdivision as SubdivisionId) ?? 'A',
+              unitCode: String(data.unitCode ?? ''),
+              title: String(data.title ?? ''),
+              description: String(data.description ?? ''),
+              priceLabel: String(data.priceLabel ?? 'Liên hệ'),
+              areaLabel: String(data.areaLabel ?? ''),
+              bedrooms: Number(data.bedrooms ?? 4),
+              authorUid: String(data.authorUid ?? user.uid),
+              authorName: String(data.authorName ?? currentProfile.displayName),
+              authorRole: (data.authorRole as UserRole) ?? 'partner',
+              agencyName: String(data.agencyName ?? currentProfile.agencyName),
+              isMine: true,
+              approvalStatus: (data.approvalStatus as ListingApprovalStatus) ?? 'Chờ duyệt',
+              reviewNote: String(data.reviewNote ?? ''),
+              reviewedBy: String(data.reviewedBy ?? ''),
+              createdLabel: 'Đã đồng bộ',
+              imageSrc: String(data.imageSrc ?? ''),
+            };
+          });
+          setListings((prev) => {
+            const others = prev.filter((item) => item.authorUid !== user.uid);
+            return [...myCloudListings, ...others];
+          });
+        } catch (error) {
+          logFirestoreError(error, OperationType.LIST, 'listings');
+        }
+      })(),
+    ]);
+
+    return () => {
+      active = false;
+    };
+  }, [
+    view,
+    workspace,
+    authReady,
+    user,
+    currentProfile?.role,
+    currentProfile?.isDemo,
+    currentProfile?.displayName,
+    currentProfile?.agencyName,
+  ]);
+
+  // Core Live Admin Sync: strictly gated on active `admin` view; only `leads` and `units` stay live
+  useEffect(() => {
+    if (view !== 'admin' || !authReady || !user || !isCloudAdmin || !workspace) return;
+    const { db, collection, documentId, limit, onSnapshot, orderBy, query, where } = workspace;
     let active = true;
 
     // Merge server-side backed-up leads so 0% of public leads are ever lost if client Firestore failed
@@ -752,10 +1050,24 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       }
     })();
 
+    // Live page 1 of leads (ordered newest first, NO eager N+1 note queries!)
     const unsubLeads = onSnapshot(
-      query(collection(db, 'leads'), limit(50)),
+      query(
+        collection(db, 'leads'),
+        orderBy('createdAt', 'desc'),
+        orderBy(documentId(), 'desc'),
+        limit(FIRESTORE_PAGE_SIZE + 1),
+      ),
       (snap) => {
-        const cloudLeads: Lead[] = snap.docs.map((d) => {
+        const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+        if (!cursorsRef.current.leads) {
+          cursorsRef.current.leads = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            leads: { ...prev.leads, hasMore: sliced.hasMore },
+          }));
+        }
+        const cloudLeads: Lead[] = sliced.items.map((d) => {
           const data = d.data();
           return {
             id: d.id,
@@ -772,55 +1084,51 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         });
         setLeads((prev) => {
           const notesById = new Map(prev.map((l) => [l.id, l.notes]));
-          const backupOnly = prev.filter((l) => l.timeAgoLabel === 'Sao lưu máy chủ' && !cloudLeads.some((c) => c.id === l.id));
-          return [
-            ...cloudLeads.map((cl) => ({
-              ...cl,
-              notes: notesById.get(cl.id) ?? cl.notes,
-            })),
-            ...backupOnly,
-          ];
+          const hydratedPage1 = cloudLeads.map((cl) => ({
+            ...cl,
+            notes: notesById.get(cl.id) ?? cl.notes,
+          }));
+          const retainedTail = prev.filter(
+            (l) => !cloudLeads.some((c) => c.id === l.id) && (l.timeAgoLabel === 'Sao lưu máy chủ' || l.timeAgoLabel === 'Đồng bộ Cloud'),
+          );
+          return mergeByKey(hydratedPage1, retainedTail, (l) => l.id);
         });
-
-        // Hydrate persisted subcollection care notes (leads/{leadId}/notes) so notes never disappear on refresh
-        void Promise.all(
-          cloudLeads.map(async (cl) => {
-            try {
-              const notesSnap = await getDocs(
-                query(collection(db, 'leads', cl.id, 'notes'), limit(30)),
-              );
-              if (!active || notesSnap.empty) return;
-              const loadedNotes: LeadNote[] = notesSnap.docs.map((nd) => {
-                const ndata = nd.data();
-                return {
-                  id: nd.id,
-                  leadId: cl.id,
-                  timeLabel: String(ndata.timeLabel ?? ''),
-                  content: String(ndata.content ?? ''),
-                  authorName: String(ndata.authorName ?? 'Quản lý'),
-                  authorUid: typeof ndata.authorUid === 'string' ? ndata.authorUid : undefined,
-                };
-              });
-              setLeads((prev) =>
-                prev.map((item) => (item.id === cl.id ? { ...item, notes: loadedNotes } : item)),
-              );
-            } catch {
-              // ignore individual note fetch error
-            }
-          }),
-        );
       },
       (error) => {
         logFirestoreError(error, OperationType.LIST, 'leads');
       },
     );
 
-    const unsubUnits = onSnapshot(
-      query(collection(db, 'units'), where('subdivision', 'in', ['A', 'B', 'C', 'D']), limit(50)),
-      (snap) => {
-        if (snap.empty) return;
-        setUnits(
-          snap.docs.map((d) => {
+    // Live page 1 of units (graceful fallback if composite index for subdivision + updatedAt isn't deployed yet)
+    let unsubUnits: (() => void) | null = null;
+    const attachUnitsListener = (useOrdered: boolean) => {
+      const q = useOrdered
+        ? query(
+            collection(db, 'units'),
+            where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+            orderBy('updatedAt', 'desc'),
+            orderBy(documentId(), 'desc'),
+            limit(FIRESTORE_PAGE_SIZE + 1),
+          )
+        : query(
+            collection(db, 'units'),
+            where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+            limit(FIRESTORE_PAGE_SIZE + 1),
+          );
+      unsubUnits = onSnapshot(
+        q,
+        (snap) => {
+          if (snap.empty) return;
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          orderedFallbackRef.current.units = !useOrdered;
+          if (!cursorsRef.current.units) {
+            cursorsRef.current.units = sliced.lastItem;
+            setPagination((prev) => ({
+              ...prev,
+              units: { ...prev.units, hasMore: sliced.hasMore },
+            }));
+          }
+          const page1Units: Unit[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               id: d.id,
@@ -832,41 +1140,457 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               status: (data.status as UnitStatus) ?? 'Còn hàng',
               viewType: String(data.viewType ?? ''),
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'units');
-      },
+          });
+          setUnits((prev) =>
+            prev.length > FIRESTORE_PAGE_SIZE
+              ? mergeByKey(page1Units, prev, (u) => u.id)
+              : page1Units,
+          );
+        },
+        (error) => {
+          if (useOrdered && isMissingIndexError(error) && active) {
+            unsubUnits?.();
+            attachUnitsListener(false);
+            return;
+          }
+          logFirestoreError(error, OperationType.LIST, 'units');
+        },
+      );
+    };
+    attachUnitsListener(true);
+
+    return () => {
+      active = false;
+      unsubLeads();
+      unsubUnits?.();
+    };
+  }, [view, workspace, authReady, user, isCloudAdmin]);
+
+  // Tab-scoped one-time paginated reads for secondary Admin collections (avoids 5 always-on listeners)
+  useEffect(() => {
+    if (view !== 'admin' || !authReady || !user || !isCloudAdmin || !workspace) return;
+    const needed = getRequiredCollectionsForAdminTab(adminTab).filter(
+      (col) => !adminLoadedCollectionsRef.current.has(col),
+    );
+    if (needed.length === 0) return;
+
+    const { db, collection, documentId, getDocs, limit, orderBy, query } = workspace;
+    let active = true;
+
+    for (const col of needed) {
+      adminLoadedCollectionsRef.current.add(col);
+    }
+
+    void Promise.all(
+      needed.map(async (col) => {
+        try {
+          if (col === 'appointments') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'appointments'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+            if (!active) return;
+            const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+            cursorsRef.current.appointments = sliced.lastItem;
+            setPagination((prev) => ({
+              ...prev,
+              appointments: { hasMore: sliced.hasMore, loading: false },
+            }));
+            setAppointments(
+              sliced.items.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  time: String(data.time ?? '09:00'),
+                  customerName: String(data.customerName ?? ''),
+                  customerUid: typeof data.customerUid === 'string' ? data.customerUid : '',
+                  detail: String(data.detail ?? ''),
+                  status: (data.status as AppointmentStatus) ?? 'Hẹn xem dự án',
+                  subdivision: (data.subdivision as Appointment['subdivision']) ?? 'A',
+                };
+              }),
+            );
+            return;
+          }
+
+          if (col === 'deals') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'deals'),
+                orderBy('updatedAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+            if (!active) return;
+            const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+            cursorsRef.current.deals = sliced.lastItem;
+            setPagination((prev) => ({
+              ...prev,
+              deals: { hasMore: sliced.hasMore, loading: false },
+            }));
+            setDeals(
+              sliced.items.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  unitCode: String(data.unitCode ?? ''),
+                  customerName: String(data.customerName ?? ''),
+                  stage: (data.stage as DealStage) ?? 'Booking',
+                  valueLabel: String(data.valueLabel ?? ''),
+                  staffName: String(data.staffName ?? ''),
+                  updatedLabel: 'Đã đồng bộ',
+                };
+              }),
+            );
+            return;
+          }
+
+          if (col === 'users') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'users'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+            if (!active) return;
+            const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+            cursorsRef.current.accounts = sliced.lastItem;
+            setPagination((prev) => ({
+              ...prev,
+              accounts: { hasMore: sliced.hasMore, loading: false },
+            }));
+            setAccounts(
+              sliced.items.map((d) => {
+                const data = d.data();
+                return {
+                  uid: d.id,
+                  email: String(data.email ?? ''),
+                  displayName: String(data.displayName ?? ''),
+                  phone: String(data.phone ?? ''),
+                  role: (data.role as UserRole) ?? 'customer',
+                  requestedRole: data.requestedRole === 'partner' ? 'partner' : 'none',
+                  agencyName: String(data.agencyName ?? ''),
+                  partnerCode: String(data.partnerCode ?? ''),
+                  status: data.status === 'pending' ? 'pending' : 'active',
+                };
+              }),
+            );
+            return;
+          }
+
+          if (col === 'partnerReferrals') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'partnerReferrals'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+            if (!active) return;
+            const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+            cursorsRef.current.partnerReferrals = sliced.lastItem;
+            orderedFallbackRef.current.partnerReferrals = false;
+            setPagination((prev) => ({
+              ...prev,
+              partnerReferrals: { hasMore: sliced.hasMore, loading: false },
+            }));
+            setPartnerReferrals(
+              sliced.items.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  partnerUid: String(data.partnerUid ?? ''),
+                  partnerName: String(data.partnerName ?? ''),
+                  agencyName: String(data.agencyName ?? ''),
+                  customerName: String(data.customerName ?? ''),
+                  customerPhone: String(data.customerPhone ?? ''),
+                  unitCode: String(data.unitCode ?? ''),
+                  interest: String(data.interest ?? ''),
+                  status: (data.status as PartnerReferralStatus) ?? 'Mới gửi',
+                  commissionRate: String(data.commissionRate ?? '—'),
+                  createdLabel: 'Đã đồng bộ',
+                };
+              }),
+            );
+            return;
+          }
+
+          if (col === 'listings') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'listings'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              ),
+            );
+            if (!active) return;
+            const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+            cursorsRef.current.listings = sliced.lastItem;
+            orderedFallbackRef.current.listings = false;
+            setPagination((prev) => ({
+              ...prev,
+              listings: { hasMore: sliced.hasMore, loading: false },
+            }));
+            setListings(
+              sliced.items.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  category: (data.category as ListingCategory) ?? 'Chuyển nhượng',
+                  projectName: String(data.projectName ?? 'Vinhomes Mỹ Lâm'),
+                  subdivision: (data.subdivision as SubdivisionId) ?? 'A',
+                  unitCode: String(data.unitCode ?? ''),
+                  title: String(data.title ?? ''),
+                  description: String(data.description ?? ''),
+                  priceLabel: String(data.priceLabel ?? 'Liên hệ'),
+                  areaLabel: String(data.areaLabel ?? ''),
+                  bedrooms: Number(data.bedrooms ?? 4),
+                  authorUid: String(data.authorUid ?? ''),
+                  authorName: String(data.authorName ?? ''),
+                  authorRole: (data.authorRole as UserRole) ?? 'partner',
+                  agencyName: String(data.agencyName ?? ''),
+                  isMine: String(data.authorUid ?? '') === user.uid,
+                  approvalStatus: (data.approvalStatus as ListingApprovalStatus) ?? 'Chờ duyệt',
+                  reviewNote: String(data.reviewNote ?? ''),
+                  reviewedBy: String(data.reviewedBy ?? ''),
+                  createdLabel: 'Đã đồng bộ',
+                  imageSrc: String(data.imageSrc ?? ''),
+                };
+              }),
+            );
+            return;
+          }
+
+          if (col === 'news') {
+            const snap = await getDocs(
+              query(
+                collection(db, 'news'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                limit(FIRESTORE_PAGE_SIZE),
+              ),
+            );
+            if (!active || snap.empty) return;
+            setNews(
+              snap.docs.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  title: String(data.title ?? ''),
+                  summary: String(data.summary ?? ''),
+                  dateLabel: String(data.dateLabel ?? ''),
+                  category: String(data.category ?? 'Dự án'),
+                  published: Boolean(data.published),
+                };
+              }),
+            );
+          }
+        } catch (error) {
+          adminLoadedCollectionsRef.current.delete(col);
+          logFirestoreError(error, OperationType.LIST, col);
+        }
+      }),
     );
 
-    const unsubAppointments = onSnapshot(
-      query(collection(db, 'appointments'), limit(50)),
-      (snap) => {
-        setAppointments(
-          snap.docs.map((d) => {
+    return () => {
+      active = false;
+    };
+  }, [view, adminTab, workspace, authReady, user, isCloudAdmin]);
+
+  // On-demand lazy loader for a single lead's care notes (eliminates N+1 snapshot reads)
+  const loadLeadNotes = useCallback(
+    async (leadId: string) => {
+      if (!isCloudAdmin || !workspace || !leadId) return;
+      const cleanId = sanitizeDocId(leadId);
+      if (loadedLeadNoteIdsRef.current.has(cleanId)) return;
+      loadedLeadNoteIdsRef.current.add(cleanId);
+      setLoadingLeadNotesId(cleanId);
+      try {
+        const { db, collection, documentId, getDocs, limit, orderBy, query } = workspace;
+        const notesSnap = await getDocs(
+          query(
+            collection(db, 'leads', cleanId, 'notes'),
+            orderBy('createdAt', 'desc'),
+            orderBy(documentId(), 'desc'),
+            limit(LEAD_NOTES_PAGE_SIZE),
+          ),
+        );
+        if (!notesSnap.empty) {
+          const loadedNotes: LeadNote[] = notesSnap.docs.map((nd) => {
+            const ndata = nd.data();
+            return {
+              id: nd.id,
+              leadId: cleanId,
+              timeLabel: String(ndata.timeLabel ?? ''),
+              content: String(ndata.content ?? ''),
+              authorName: String(ndata.authorName ?? 'Quản lý'),
+              authorUid: typeof ndata.authorUid === 'string' ? ndata.authorUid : undefined,
+            };
+          });
+          setLeads((prev) =>
+            prev.map((item) =>
+              item.id === leadId || item.id === cleanId
+                ? { ...item, notes: mergeByKey(loadedNotes, item.notes, (n) => n.id) }
+                : item,
+            ),
+          );
+        }
+      } catch {
+        loadedLeadNoteIdsRef.current.delete(cleanId);
+      } finally {
+        setLoadingLeadNotesId((prev) => (prev === cleanId ? null : prev));
+      }
+    },
+    [isCloudAdmin, workspace],
+  );
+
+  // Deterministic cursor-based pagination ("Tải thêm") for large collections
+  const loadMoreCollection = useCallback(
+    async (collectionKey: PaginationCollectionKey) => {
+      const cursor = cursorsRef.current[collectionKey];
+      if (!workspace || !cursor) return;
+      setPagination((prev) => ({
+        ...prev,
+        [collectionKey]: { ...prev[collectionKey], loading: true },
+      }));
+
+      const { db, collection, documentId, getDocs, limit, orderBy, query, startAfter, where } = workspace;
+      const useFallback = Boolean(orderedFallbackRef.current[collectionKey]);
+
+      try {
+        if (collectionKey === 'leads' && isCloudAdmin) {
+          const snap = await getDocs(
+            query(
+              collection(db, 'leads'),
+              orderBy('createdAt', 'desc'),
+              orderBy(documentId(), 'desc'),
+              startAfter(cursor),
+              limit(FIRESTORE_PAGE_SIZE + 1),
+            ),
+          );
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.leads = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            leads: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreLeads: Lead[] = sliced.items.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              fullName: String(data.fullName ?? ''),
+              phone: String(data.phone ?? ''),
+              source: (data.source as Lead['source']) ?? 'Web dự án',
+              interest: String(data.interest ?? ''),
+              status: (data.status as LeadStatus) ?? 'Khách mới',
+              assignee: String(data.assignee ?? 'Chưa giao'),
+              nextFollowUp: String(data.nextFollowUp ?? '—'),
+              timeAgoLabel: 'Đồng bộ Cloud',
+              notes: [],
+            };
+          });
+          setLeads((prev) => mergeByKey(prev, moreLeads, (l) => l.id));
+          return;
+        }
+
+        if (collectionKey === 'units') {
+          const q = useFallback
+            ? query(
+                collection(db, 'units'),
+                where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+                startAfter(cursor),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              )
+            : query(
+                collection(db, 'units'),
+                where('subdivision', 'in', ['A', 'B', 'C', 'D']),
+                orderBy('updatedAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                startAfter(cursor),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              );
+          const snap = await getDocs(q);
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.units = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            units: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreUnits: Unit[] = sliced.items.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              code: String(data.code ?? d.id),
+              type: (data.type as UnitType) ?? 'Biệt thự song lập',
+              lotSpec: String(data.lotSpec ?? ''),
+              subdivision: (data.subdivision as SubdivisionId) ?? 'A',
+              price: String(data.price ?? '—'),
+              status: (data.status as UnitStatus) ?? 'Còn hàng',
+              viewType: String(data.viewType ?? ''),
+            };
+          });
+          setUnits((prev) => mergeByKey(prev, moreUnits, (u) => u.id));
+          return;
+        }
+
+        if (collectionKey === 'appointments' && isCloudAdmin) {
+          const snap = await getDocs(
+            query(
+              collection(db, 'appointments'),
+              orderBy('createdAt', 'desc'),
+              orderBy(documentId(), 'desc'),
+              startAfter(cursor),
+              limit(FIRESTORE_PAGE_SIZE + 1),
+            ),
+          );
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.appointments = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            appointments: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreApts: Appointment[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               id: d.id,
               time: String(data.time ?? '09:00'),
               customerName: String(data.customerName ?? ''),
+              customerUid: typeof data.customerUid === 'string' ? data.customerUid : '',
               detail: String(data.detail ?? ''),
               status: (data.status as AppointmentStatus) ?? 'Hẹn xem dự án',
               subdivision: (data.subdivision as Appointment['subdivision']) ?? 'A',
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'appointments');
-      },
-    );
+          });
+          setAppointments((prev) => mergeByKey(prev, moreApts, (a) => a.id));
+          return;
+        }
 
-    const unsubDeals = onSnapshot(
-      query(collection(db, 'deals'), limit(50)),
-      (snap) => {
-        setDeals(
-          snap.docs.map((d) => {
+        if (collectionKey === 'deals' && isCloudAdmin) {
+          const snap = await getDocs(
+            query(
+              collection(db, 'deals'),
+              orderBy('updatedAt', 'desc'),
+              orderBy(documentId(), 'desc'),
+              startAfter(cursor),
+              limit(FIRESTORE_PAGE_SIZE + 1),
+            ),
+          );
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.deals = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            deals: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreDeals: Deal[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               id: d.id,
@@ -877,19 +1601,28 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               staffName: String(data.staffName ?? ''),
               updatedLabel: 'Đã đồng bộ',
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'deals');
-      },
-    );
+          });
+          setDeals((prev) => mergeByKey(prev, moreDeals, (d) => d.id));
+          return;
+        }
 
-    const unsubUsers = onSnapshot(
-      query(collection(db, 'users'), limit(50)),
-      (snap) => {
-        setAccounts(
-          snap.docs.map((d) => {
+        if (collectionKey === 'accounts' && isCloudAdmin) {
+          const snap = await getDocs(
+            query(
+              collection(db, 'users'),
+              orderBy('createdAt', 'desc'),
+              orderBy(documentId(), 'desc'),
+              startAfter(cursor),
+              limit(FIRESTORE_PAGE_SIZE + 1),
+            ),
+          );
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.accounts = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            accounts: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreAccounts: UserAccountProfile[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               uid: d.id,
@@ -902,19 +1635,43 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               partnerCode: String(data.partnerCode ?? ''),
               status: data.status === 'pending' ? 'pending' : 'active',
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'users');
-      },
-    );
+          });
+          setAccounts((prev) => mergeByKey(prev, moreAccounts, (a) => a.uid));
+          return;
+        }
 
-    const unsubAllReferrals = onSnapshot(
-      query(collection(db, 'partnerReferrals'), limit(50)),
-      (snap) => {
-        setPartnerReferrals(
-          snap.docs.map((d) => {
+        if (collectionKey === 'partnerReferrals' && (isCloudAdmin || (user && currentProfile?.role === 'partner'))) {
+          const q = isCloudAdmin
+            ? query(
+                collection(db, 'partnerReferrals'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                startAfter(cursor),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              )
+            : useFallback
+              ? query(
+                  collection(db, 'partnerReferrals'),
+                  where('partnerUid', '==', user!.uid),
+                  startAfter(cursor),
+                  limit(FIRESTORE_PAGE_SIZE + 1),
+                )
+              : query(
+                  collection(db, 'partnerReferrals'),
+                  where('partnerUid', '==', user!.uid),
+                  orderBy('createdAt', 'desc'),
+                  orderBy(documentId(), 'desc'),
+                  startAfter(cursor),
+                  limit(FIRESTORE_PAGE_SIZE + 1),
+                );
+          const snap = await getDocs(q);
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.partnerReferrals = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            partnerReferrals: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreRefs: PartnerReferral[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               id: d.id,
@@ -929,19 +1686,43 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               commissionRate: String(data.commissionRate ?? '—'),
               createdLabel: 'Đã đồng bộ',
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'partnerReferrals');
-      },
-    );
+          });
+          setPartnerReferrals((prev) => mergeByKey(prev, moreRefs, (r) => r.id));
+          return;
+        }
 
-    const unsubAllListings = onSnapshot(
-      query(collection(db, 'listings'), limit(50)),
-      (snap) => {
-        setListings(
-          snap.docs.map((d) => {
+        if (collectionKey === 'listings' && (isCloudAdmin || (user && currentProfile?.role === 'partner'))) {
+          const q = isCloudAdmin
+            ? query(
+                collection(db, 'listings'),
+                orderBy('createdAt', 'desc'),
+                orderBy(documentId(), 'desc'),
+                startAfter(cursor),
+                limit(FIRESTORE_PAGE_SIZE + 1),
+              )
+            : useFallback
+              ? query(
+                  collection(db, 'listings'),
+                  where('authorUid', '==', user!.uid),
+                  startAfter(cursor),
+                  limit(FIRESTORE_PAGE_SIZE + 1),
+                )
+              : query(
+                  collection(db, 'listings'),
+                  where('authorUid', '==', user!.uid),
+                  orderBy('createdAt', 'desc'),
+                  orderBy(documentId(), 'desc'),
+                  startAfter(cursor),
+                  limit(FIRESTORE_PAGE_SIZE + 1),
+                );
+          const snap = await getDocs(q);
+          const sliced = slicePageDocs(snap.docs, FIRESTORE_PAGE_SIZE);
+          cursorsRef.current.listings = sliced.lastItem;
+          setPagination((prev) => ({
+            ...prev,
+            listings: { hasMore: sliced.hasMore, loading: false },
+          }));
+          const moreListings: PropertyListing[] = sliced.items.map((d) => {
             const data = d.data();
             return {
               id: d.id,
@@ -958,32 +1739,26 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
               authorName: String(data.authorName ?? ''),
               authorRole: (data.authorRole as UserRole) ?? 'partner',
               agencyName: String(data.agencyName ?? ''),
-              isMine: String(data.authorUid ?? '') === user.uid,
+              isMine: String(data.authorUid ?? '') === (user?.uid ?? ''),
               approvalStatus: (data.approvalStatus as ListingApprovalStatus) ?? 'Chờ duyệt',
               reviewNote: String(data.reviewNote ?? ''),
               reviewedBy: String(data.reviewedBy ?? ''),
               createdLabel: 'Đã đồng bộ',
               imageSrc: String(data.imageSrc ?? ''),
             };
-          }),
-        );
-      },
-      (error) => {
-        logFirestoreError(error, OperationType.LIST, 'listings');
-      },
-    );
-
-    return () => {
-      active = false;
-      unsubLeads();
-      unsubUnits();
-      unsubAppointments();
-      unsubDeals();
-      unsubUsers();
-      unsubAllReferrals();
-      unsubAllListings();
-    };
-  }, [workspace, authReady, user, isCloudAdmin]);
+          });
+          setListings((prev) => mergeByKey(prev, moreListings, (l) => l.id));
+        }
+      } catch (error) {
+        logFirestoreError(error, OperationType.LIST, collectionKey);
+        setPagination((prev) => ({
+          ...prev,
+          [collectionKey]: { ...prev[collectionKey], loading: false },
+        }));
+      }
+    },
+    [workspace, isCloudAdmin, user, currentProfile?.role],
+  );
 
   const navigate = useCallback((nextView: AppView, tab?: AdminTab) => {
     setView(nextView);
@@ -1186,6 +1961,11 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
     setChatMessages(cleanDefaults.chatMessages);
     setNotifications(cleanDefaults.notifications);
     setListings(cleanDefaults.listings);
+    cursorsRef.current = {};
+    orderedFallbackRef.current = {};
+    loadedLeadNoteIdsRef.current.clear();
+    adminLoadedCollectionsRef.current.clear();
+    setPagination(INITIAL_PAGINATION_STATE);
     try {
       window.localStorage.removeItem(LEGACY_PII_STORAGE_KEY);
       if (!demoModeEnabled) {
@@ -1403,6 +2183,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
           await setDoc(doc(db, 'appointments', id), {
             time: nextApt.time,
             customerName: nextApt.customerName,
+            customerUid: user.uid,
             detail: nextApt.detail,
             status: 'Hẹn xem dự án',
             subdivision: nextApt.subdivision,
@@ -1478,8 +2259,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
       if (user && user.emailVerified && !currentProfile?.isDemo && (currentProfile?.role === 'partner' || isCloudAdmin)) {
         try {
-          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
-          await setDoc(doc(db, 'partnerReferrals', refId), {
+          const { db, doc, serverTimestamp, writeBatch } = await loadWorkspaceDb();
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'partnerReferrals', refId), {
             partnerUid: user.uid,
             partnerName: newRef.partnerName,
             agencyName: newRef.agencyName,
@@ -1492,7 +2274,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          await setDoc(doc(db, 'leads', leadId), {
+          batch.set(doc(db, 'leads', leadId), {
             fullName: syncedLead.fullName,
             phone: syncedLead.phone,
             source: 'Đối tác',
@@ -1503,8 +2285,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          await batch.commit();
         } catch (error) {
-          handleFirestoreError(error, OperationType.CREATE, `partnerReferrals/${refId}`);
+          handleFirestoreError(error, OperationType.CREATE, `batch/partnerReferrals/${refId}`);
         }
       }
 
@@ -1515,6 +2298,8 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   const updatePartnerReferralStatus = useCallback(
     async (id: string, status: PartnerReferralStatus) => {
+      const current = partnerReferrals.find((r) => r.id === id);
+      if (current && current.status === status) return;
       setPartnerReferrals((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
       if (isCloudAdmin) {
         try {
@@ -1528,7 +2313,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       }
     },
-    [isCloudAdmin],
+    [isCloudAdmin, partnerReferrals],
   );
 
   const approvePartnerAccount = useCallback(
@@ -1568,6 +2353,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
   const updateAccountRole = useCallback(
     async (uid: string, role: UserRole) => {
       const targetAcc = accounts.find((a) => a.uid === uid);
+      if (targetAcc && targetAcc.role === role && targetAcc.requestedRole === 'none' && targetAcc.status === 'active') {
+        return;
+      }
       const partnerCode =
         role === 'partner'
           ? targetAcc?.partnerCode || `ML-F1-${String(Math.floor(100 + Math.random() * 899))}`
@@ -1588,8 +2376,9 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       if (isCloudAdmin) {
         const cleanUid = sanitizeDocId(uid);
         try {
-          const { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } = await loadWorkspaceDb();
-          await updateDoc(doc(db, 'users', cleanUid), {
+          const { db, doc, serverTimestamp, writeBatch } = await loadWorkspaceDb();
+          const batch = writeBatch(db);
+          batch.update(doc(db, 'users', cleanUid), {
             role,
             requestedRole: 'none',
             status: 'active',
@@ -1597,19 +2386,16 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
             updatedAt: serverTimestamp(),
           });
           if (role === 'admin') {
-            await setDoc(doc(db, 'admins', cleanUid), {
+            batch.set(doc(db, 'admins', cleanUid), {
               email: (targetAcc?.email || 'admin@vinhomes-mylam.vn').slice(0, 120),
               role: 'Quản lý',
               displayName: (targetAcc?.displayName || 'Quản trị viên').slice(0, 80),
               createdAt: serverTimestamp(),
             });
           } else {
-            try {
-              await deleteDoc(doc(db, 'admins', cleanUid));
-            } catch {
-              // ignore if user was not previously in /admins
-            }
+            batch.delete(doc(db, 'admins', cleanUid));
           }
+          await batch.commit();
         } catch {
           // ignore local seed doc
         }
@@ -1620,25 +2406,18 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   const updateUnitStatus = useCallback(
     async (unitId: string, status: UnitStatus) => {
+      const target = units.find((u) => u.id === unitId);
+      if (target && target.status === status) return;
       setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, status } : u)));
-      if (isCloudAdmin) {
-        const target = units.find((u) => u.id === unitId);
-        if (target) {
-          try {
-            const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
-            await setDoc(doc(db, 'units', sanitizeDocId(unitId)), {
-              code: target.code,
-              type: target.type,
-              lotSpec: target.lotSpec,
-              subdivision: target.subdivision,
-              price: target.price,
-              status,
-              viewType: target.viewType,
-              updatedAt: serverTimestamp(),
-            });
-          } catch (error) {
-            handleFirestoreError(error, OperationType.UPDATE, `units/${unitId}`);
-          }
+      if (isCloudAdmin && target) {
+        try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
+          await updateDoc(doc(db, 'units', sanitizeDocId(unitId)), {
+            status,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `units/${unitId}`);
         }
       }
     },
@@ -1648,25 +2427,18 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
   const updateUnitPrice = useCallback(
     async (unitId: string, price: string) => {
       const cleanPrice = price.trim().slice(0, 40) || '—';
+      const target = units.find((u) => u.id === unitId);
+      if (target && target.price === cleanPrice) return;
       setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, price: cleanPrice } : u)));
-      if (isCloudAdmin) {
-        const target = units.find((u) => u.id === unitId);
-        if (target) {
-          try {
-            const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
-            await setDoc(doc(db, 'units', sanitizeDocId(unitId)), {
-              code: target.code,
-              type: target.type,
-              lotSpec: target.lotSpec,
-              subdivision: target.subdivision,
-              price: cleanPrice,
-              status: target.status,
-              viewType: target.viewType,
-              updatedAt: serverTimestamp(),
-            });
-          } catch (error) {
-            handleFirestoreError(error, OperationType.UPDATE, `units/${unitId}`);
-          }
+      if (isCloudAdmin && target) {
+        try {
+          const { db, doc, updateDoc, serverTimestamp } = await loadWorkspaceDb();
+          await updateDoc(doc(db, 'units', sanitizeDocId(unitId)), {
+            price: cleanPrice,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `units/${unitId}`);
         }
       }
     },
@@ -1722,6 +2494,8 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       leadId: string,
       patch: Partial<Pick<Lead, 'status' | 'assignee' | 'nextFollowUp' | 'interest'>>,
     ) => {
+      const target = leads.find((l) => l.id === leadId);
+      if (target && !hasRecordChanges(target, patch)) return;
       setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, ...patch } : l)));
       if (isCloudAdmin) {
         try {
@@ -1735,7 +2509,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       }
     },
-    [isCloudAdmin],
+    [isCloudAdmin, leads],
   );
 
   const addLeadNote = useCallback(
@@ -1745,6 +2519,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         minute: '2-digit',
       });
       const noteId = sanitizeDocId(`note-${Date.now()}`);
+      const cleanLeadId = sanitizeDocId(leadId);
       const authorName = user?.displayName || currentProfile?.displayName || 'Quản lý';
       const newNote: LeadNote = {
         id: noteId,
@@ -1759,15 +2534,20 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       );
       if (isCloudAdmin && user) {
         try {
-          const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
-          await setDoc(doc(db, 'leads', sanitizeDocId(leadId), 'notes', noteId), {
-            leadId: sanitizeDocId(leadId),
+          const { db, doc, serverTimestamp, writeBatch } = await loadWorkspaceDb();
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'leads', cleanLeadId, 'notes', noteId), {
+            leadId: cleanLeadId,
             timeLabel: newNote.timeLabel,
             content: newNote.content,
             authorName: newNote.authorName,
             authorUid: user.uid,
             createdAt: serverTimestamp(),
           });
+          batch.update(doc(db, 'leads', cleanLeadId), {
+            updatedAt: serverTimestamp(),
+          });
+          await batch.commit();
         } catch {
           // Skip if parent doc isn't yet synced in cloud
         }
@@ -1779,13 +2559,19 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
   const addAppointment = useCallback(
     async (payload: Omit<Appointment, 'id'>) => {
       const id = sanitizeDocId(`apt-${Date.now()}`);
-      const next: Appointment = { id, ...payload };
+      const customerUid = payload.customerUid ? sanitizeDocId(payload.customerUid) : '';
+      const next: Appointment = { id, ...payload, customerUid };
       setAppointments((prev) => [next, ...prev]);
       if (isCloudAdmin) {
         try {
           const { db, doc, setDoc, serverTimestamp } = await loadWorkspaceDb();
           await setDoc(doc(db, 'appointments', id), {
-            ...payload,
+            time: payload.time.trim().slice(0, 20),
+            customerName: payload.customerName.trim().slice(0, 100),
+            customerUid,
+            detail: payload.detail.trim().slice(0, 160),
+            status: payload.status,
+            subdivision: payload.subdivision,
             createdAt: serverTimestamp(),
           });
         } catch (error) {
@@ -1798,6 +2584,8 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   const updateAppointmentStatus = useCallback(
     async (id: string, status: AppointmentStatus) => {
+      const target = appointments.find((a) => a.id === id);
+      if (target && target.status === status) return;
       setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
       if (isCloudAdmin) {
         try {
@@ -1808,7 +2596,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       }
     },
-    [isCloudAdmin],
+    [appointments, isCloudAdmin],
   );
 
   const addDeal = useCallback(
@@ -1837,6 +2625,8 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
 
   const updateDealStage = useCallback(
     async (id: string, stage: DealStage) => {
+      const target = deals.find((d) => d.id === id);
+      if (target && target.stage === stage) return;
       setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, stage, updatedLabel: 'Vừa cập nhật' } : d)));
       if (isCloudAdmin) {
         try {
@@ -1850,11 +2640,12 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       }
     },
-    [isCloudAdmin],
+    [deals, isCloudAdmin],
   );
 
   const updateSiteConfig = useCallback(
     async (next: SiteConfig) => {
+      if (isSiteConfigEqual(siteConfig, next)) return;
       setSiteConfig(next);
       if (isCloudAdmin) {
         try {
@@ -1874,7 +2665,7 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
         }
       }
     },
-    [isCloudAdmin],
+    [isCloudAdmin, siteConfig],
   );
 
   const toggleNewsPublished = useCallback(
@@ -2352,6 +3143,10 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       markAllNotificationsRead,
       workspaceTheme,
       setWorkspaceTheme,
+      pagination,
+      loadMoreCollection,
+      loadLeadNotes,
+      loadingLeadNotesId,
     }),
     [
       view,
@@ -2420,13 +3215,17 @@ export function SpringTownProvider({ children }: { children: React.ReactNode }) 
       markNotificationRead,
       markAllNotificationsRead,
       workspaceTheme,
+      pagination,
+      loadMoreCollection,
+      loadLeadNotes,
+      loadingLeadNotesId,
     ],
   );
 
-  const videos = useMemo(() => {
+  const videos = useMemo<ProjectVideo[]>(() => {
     const local = demoModeEnabled && !user && view === 'public' ? readDemoVideos() : [];
-    const posts = [...local, ...publishedClips].filter(post => post.published);
-    const unique = new Map(posts.map(post => [post.id, post]));
+    const posts = [...local, ...publishedClips].filter((post) => post.published);
+    const unique = new Map(posts.map((post) => [post.id, post]));
     return [...Array.from(unique.values(), asProjectVideo), ...projectVideos];
   }, [demoModeEnabled, user, view, publishedClips]);
 

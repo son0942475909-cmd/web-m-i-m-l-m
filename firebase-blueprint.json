@@ -158,7 +158,7 @@
     },
     "Appointment": {
       "title": "Appointment",
-      "description": "Lịch hẹn tư vấn / xem nhà mẫu / ký cọc trong ngày (chỉ admin đọc/ghi).",
+      "description": "Lịch hẹn tư vấn / xem nhà mẫu / ký cọc; khách hàng chỉ đọc và đặt lịch của chính mình (customerUid), admin quản lý toàn bộ.",
       "type": "object",
       "properties": {
         "time": {
@@ -172,6 +172,12 @@
           "minLength": 2,
           "maxLength": 100,
           "description": "Tên khách hàng"
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "UID khách hàng sở hữu lịch hẹn (rỗng nếu admin tạo trực tiếp cho khách vãng lai)"
         },
         "detail": {
           "type": "string",
@@ -195,7 +201,7 @@
           "description": "Thời gian tạo (server timestamp)"
         }
       },
-      "required": ["time", "customerName", "detail", "status", "subdivision", "createdAt"]
+      "required": ["time", "customerName", "customerUid", "detail", "status", "subdivision", "createdAt"]
     },
     "Deal": {
       "title": "Deal",
@@ -242,14 +248,13 @@
     },
     "SiteConfig": {
       "title": "SiteConfig",
-      "description": "Cấu hình hiển thị công khai của Web dự án Spring Town.",
+      "description": "Cấu hình hiển thị công khai của Web dự án Vinhomes Mỹ Lâm.",
       "type": "object",
       "properties": {
         "domain": {
           "type": "string",
-          "minLength": 3,
           "maxLength": 120,
-          "description": "Tên miền hiển thị"
+          "description": "Tên miền hiển thị (để trống khi chưa gắn tên miền riêng)"
         },
         "seoTitle": {
           "type": "string",
@@ -685,7 +690,7 @@
     },
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/entities/Appointment" },
-      "description": "Lịch hẹn tư vấn và xem dự án; khách đã xác minh có thể đặt lịch mới, chỉ admin đọc/cập nhật/xóa."
+      "description": "Lịch hẹn tư vấn và xem dự án; khách đã xác minh chỉ được tạo và xem lịch hẹn gắn với customerUid của chính mình, admin quản lý toàn bộ."
     },
     "/deals/{dealId}": {
       "schema": { "$ref": "#/entities/Deal" },

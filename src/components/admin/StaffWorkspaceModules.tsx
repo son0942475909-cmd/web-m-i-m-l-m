@@ -508,6 +508,8 @@ export function StaffListingsView() {
     updateListing,
     moderateListing,
     deleteListing,
+    pagination,
+    loadMoreCollection,
   } = useSpringTown();
 
   const [category, setCategory] = useState<ListingCategory | 'Tất cả'>('Tất cả');
@@ -930,6 +932,19 @@ export function StaffListingsView() {
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {pagination.listings.hasMore && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            disabled={pagination.listings.loading}
+            onClick={() => void loadMoreCollection('listings')}
+            className="px-4 py-2 text-xs font-semibold rounded-xl border border-[#DDD6C3] bg-white text-[#0E5B45] hover:bg-[#EDF5F1] disabled:opacity-60 cursor-pointer"
+          >
+            {pagination.listings.loading ? 'Đang tải...' : 'Tải thêm tin đăng'}
+          </button>
         </div>
       )}
 
